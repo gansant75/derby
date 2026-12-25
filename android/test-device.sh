@@ -7,9 +7,17 @@ if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
   sudo setfacl -m "u:$(id -un):rw" /dev/kvm
 fi
 sdkmanager --install 'emulator' "$image" > "$RUNNER_TEMP/sdk.log" || { tail "$RUNNER_TEMP/sdk.log"; exit 1; }
+export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 echo no | avdmanager create avd --name DerbyPhone --package "$image" --device pixel_6 --force
+if ! [[ -e "$ANDROID_AVD_HOME/DerbyPhone.ini" ]]; then
+  avd=$(find "$HOME" "$RUNNER_TEMP" "$ANDROID_HOME" -type f -name DerbyPhone.ini -print -quit 2>/dev/null || true)
+  test -n "$avd"
+  export ANDROID_AVD_HOME="$(dirname "$avd")"
+fi
+emulator -list-avds | grep -Fx DerbyPhone
 adb start-server
-emulator -avd DerbyPhone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 -memory 2500 -camera-back none >"$RUNNER_TEMP/emulator.log" 2>&1 &
+emulator -avd DerbyPhone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -cores 2 -memory 2500 -camera-back none >"$RUNNER_TEMP/emulator.log" 2>&1 &
 emu=$!
 trap 'kill "$emu" 2>/dev/null || true' EXIT
 timeout 75 adb wait-for-device || { tail -30 "$RUNNER_TEMP/emulator.log"; exit 1; }
