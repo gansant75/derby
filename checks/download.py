@@ -45,7 +45,13 @@ with tempfile.TemporaryDirectory() as d:
         for i in range(40):
             if file.exists() and file.read_bytes()==apk:break
             time.sleep(.5)
-        else: raise RuntimeError('Chrome did not finish downloading the expected APK')
+        else:
+            print("Download directory",[(x.name, x.stat().st_size) for x in Path(d).iterdir()])
+            print("Guest page response",script("return document.getElementById('apk-status')?.textContent"))
+            call(session+'/url',{'url':'chrome://downloads/'})
+            time.sleep(1)
+            print('Chrome UI',script("""return Array.from(document.querySelector('downloads-manager').shadowRoot.querySelectorAll('downloads-item')).map(el=>el.shadowRoot.innerText.slice(0,250))"""))
+            raise RuntimeError('Chrome did not finish downloading the expected APK')
         print('PASS one tap downloads the signed APK and stays on the guest page',flush=True)
         assert call(session+'/url').startswith(url)
     finally:
