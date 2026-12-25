@@ -14,3 +14,5 @@ jobs:
           persist-credentials: false
       - name: Test guest booking in mobile Chrome with isolated demo fixtures
         run: python3 -u checks/visit.py
+      - name: Test manager cancellation in mobile Chrome without access to any live orders
+        run: python3 -u checks/manager_cancel.py
