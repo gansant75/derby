@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111414">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Derby">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Установите Derby на телефон. Меню, афиша и пробная бронь без записи в бар.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://*.googleusercontent.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
+<title>Derby · Спортбар</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="stylesheet" href="./derby.css">
+<script defer src="./derby.js"></script>
+</head><body><main id="app" class="home-shell">
+    <header class="mast">
+      <a href="#home" class="brand" aria-label="Derby, главная"><canvas class="crown" data-icon="crown" aria-hidden="true"></canvas><span>DERBY</span></a>
+      <a class="preorder-link" href="#preorder" data-page="preorder"><canvas data-icon="cloche" aria-hidden="true"></canvas>Предзаказ</a>
+      <button id="about" type="button" aria-label="О демоверсии" aria-haspopup="dialog"><span>Демо</span><canvas data-icon="info" aria-hidden="true"></canvas></button>
+    </header><div class="test-ribbon install-bar"><span>Без записи и оплаты</span><button type="button" class="install-app" data-get-app aria-label="Установить Derby"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3q0 2 2 2h12q2 0 2-2v-3"/></svg>Установить Derby</button></div><div id="content" tabindex="-1"></div>
+    <nav id="nav" aria-label="Разделы">
+      <a href="#home" data-page="home"><canvas data-icon="home"></canvas>Главная</a>
+      <a href="#schedule" data-page="schedule"><canvas data-icon="screen"></canvas>Афиша</a>
+      <a href="#reserve" data-page="reserve"><canvas data-icon="table"></canvas>Столы</a>
+      <a href="#menu" data-page="menu"><canvas data-icon="cutlery"></canvas>Меню</a>
+      <a href="#mine" data-page="mine"><canvas data-icon="calendar"></canvas>Мои брони</a>
+    </nav>
+    <div id="note" role="status" aria-live="polite"></div>
+    <dialog id="dialog" aria-labelledby="modal-heading">
+      <div class="sheet">
+        <div class="sheet-top"><h2 id="modal-heading"></h2><button class="close" type="button" aria-label="Закрыть"><canvas data-icon="close" aria-hidden="true"></canvas></button></div>
+        <div id="modal-body"></div>
+      </div>
+    </dialog>
+  </main><noscript>Включите JavaScript для просмотра меню и пробного бронирования.</noscript></body></html>
