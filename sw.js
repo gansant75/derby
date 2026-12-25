@@ -1,8 +1,8 @@
 const scope=self.registration.scope;
 const prefix='derby-demo-v3:'+scope+':';
-const release=prefix+'v5-install';
+const release=prefix+'v6-shortcut-films';
 const url=file=>new URL(file,scope).href;
-const shell=['','install.html','derby.css','derby.js','manifest.webmanifest','pwa.js','pwa.css'];
+const shell=['','install.html','shortcut.html','shortcut.js','derby.css','derby.js','manifest.webmanifest','pwa.js','pwa.css'];
 const images=['icon-180.png','icon-192.png','icon-512.png','maskable-512.png','art-1.json'];
 
 // Only cache complete, same-origin files. A temporary HTML error page must
@@ -21,7 +21,7 @@ async function preload(cache,file,optional){
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),optional?2500:15000);
  try{
-   const src=file==='derby.js'?file+'?v=install5':file;
+   const src=['derby.js','pwa.css'].includes(file)?file+'?v=6':file;
    const response=await fetch(url(src),{cache:'reload',credentials:'omit',redirect:'error',signal:controller.signal});
    if(!usable(file,response))throw Error('Missing guest resource: '+file);
    await cache.put(url(file),response);
@@ -67,7 +67,7 @@ self.addEventListener('fetch',event=>{
  if(req.method!=='GET'||u.origin!==self.location.origin||!u.href.startsWith(scope)||req.headers?.has('range'))return;
  let file=u.pathname.slice(new URL(scope).pathname.length);
  if(file==='index.html')file='';
- if((file===''||file==='install.html')&&req.mode!=='navigate')return;
+ if((file===''||file.endsWith('.html'))&&req.mode!=='navigate')return;
  const immutable=images.includes(file)||/^art-[a-z0-9-]+\.json$/.test(file);
  if(!immutable&&!shell.includes(file))return;
  event.respondWith(serve(req,file,immutable));

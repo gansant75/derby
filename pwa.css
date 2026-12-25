@@ -16,3 +16,48 @@
 #browser-install{text-align:center;margin:14px auto}
 #install-page input{width:100%;padding:12px;font-size:16px}
 .programme-copy{display:block;color:#a6bbb5;font-size:13px;margin:4px 0}
+
+/* The shortcut stays available even if the native install sheet never opens. */
+.install-bar .make-shortcut {display:inline-flex;align-items:center;justify-content:center;min-height:44px;text-align:center;padding:0 2px 0 11px;color:#edcf96;font-size:.875rem;font-weight:700;letter-spacing:-.02em;line-height:1.2;position:relative}
+.install-bar .make-shortcut::before {content:"";position:absolute;left:0;top:24%;height:52%;border-left:1px solid #435149}
+.install-bar a.install-app {margin-left:auto;margin-right:3px;flex-shrink:1;text-align:center}
+.install-bar>span{text-align:left;line-height:1.18}
+@media(max-width:440px){
+  .install-bar>span{max-width:10ch}
+  .install-bar .make-shortcut,.install-bar a.install-app{font-size:clamp(.78rem,3.8vw,.875rem)}
+}
+@media(max-width:355px){
+  .install-bar .make-shortcut{padding-left:7px}
+  .install-bar a.install-app{margin-right:0}
+}
+#shortcut-option {margin:24px 0 4px;padding-top:16px;border-top:1px solid #ffffff25;text-align:center}
+#shortcut-option p {margin:0;color:#e3e9e5;font-size:16px}
+#shortcut-option small {display:block;color:#b1c8bf;font-size:14px}
+#install-page #shortcut-option a {margin:9px 0;color:#ffdfa4;background:#ecca830b}
+.installed #shortcut-option{display:none}
+#shortcut-page {width:min(100%,480px);padding:clamp(20px,5vw,32px);padding-block:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-bottom))}
+#shortcut-page header {display:flex;align-items:center;gap:14px;margin-bottom:22px}
+#shortcut-page img{border-radius:22%;box-shadow:0 5px 15px #0004}
+#shortcut-page h1{color:#f8dfaa;font-size:26px;line-height:1.2;letter-spacing:-.03em;margin:0}
+#shortcut-page header p{margin:4px 0 0;color:#c1d5ce;font-size:15px}
+#shortcut-page h2{margin:24px 0 14px;font-size:21px;line-height:1.22;text-wrap:balance}
+.devices{display:flex;padding:4px;gap:2px;background:#0b1413;border-radius:15px}
+.devices button,#copy-setup{color:#c6d6d1;flex:1 1 auto;padding:0 6px;min-height:44px;cursor:pointer;border:0;border-radius:11px;background:transparent;font:650 clamp(14px,3.9vw,16px)/1.2 system-ui}
+.devices [aria-pressed=true]{color:#1b201c;background:#f1d497}
+#shortcut-page ol{list-style:none;padding:0;counter-reset:step;display:grid;gap:14px}
+#shortcut-page li{counter-increment:step;position:relative;padding-left:40px;font-size:16px}
+#shortcut-page li:before{content:counter(step);position:absolute;left:0;top:0;width:28px;height:28px;text-align:center;line-height:28px;border-radius:50%;font-weight:700;color:#f8dfaa;background:#34352d}
+#shortcut-page details{border-block:1px solid #ffffff29;margin:20px auto}
+#shortcut-page summary{padding:14px 0;color:#f5d399;font-weight:650;cursor:pointer}
+#shortcut-page p{color:#cfddd8;font-size:16px;margin:6px 0 16px}
+#shortcut-page a{text-decoration:none;touch-action:manipulation}
+.shortcut-primary,#copy-setup,#shortcut-page input{width:100%;display:flex;align-items:center;justify-content:center;padding:13px;border:1px solid #786341;margin:18px auto 0;color:#f5d399;font-size:16px;font-weight:650;border-radius:14px}
+#embedded{margin-top:20px}
+#external-chrome{background:#f1d497;color:#1b201c}
+#drag-derby{display:flex;flex-direction:column;align-items:center;gap:6px;margin:24px auto;color:#f8dfaa;cursor:grab;width:max-content;font-weight:650}
+#drag-derby img{pointer-events:none}
+#shortcut-page :focus-visible{outline:2px solid #fff;outline-offset:3px}
+.home-shell .cinema-cta{margin-bottom:14px;min-height:76px}
+.home-shell[data-screen=films] .film-tools{margin:4px 0}
+.home-shell[data-screen=films] .catalogue{min-height:38px;margin:0 0 6px}
+@media(max-width:365px){.home-shell[data-screen=films] .page-heading h1{font-size:1.36rem}}

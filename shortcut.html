@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111414">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-title" content="Derby">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
+<title>Derby</title>
+<link rel="canonical" href="./shortcut.html">
+<link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
+<link rel="stylesheet" href="./pwa.css?v=6">
+<script defer src="./shortcut.js"></script>
+</head>
+<body class="setup">
+<main id="shortcut-page">
+  <section id="pin-guide" hidden>
+    <header>
+      <img src="./icon-192.png" width="64" height="64" alt="">
+      <div><h1>Ярлык Derby</h1><p>Быстрый доступ к главной</p></div>
+    </header>
+    <div class="devices" role="group" aria-label="Ваше устройство">
+      <button type="button" data-device="android">Android</button>
+      <button type="button" data-device="ios">iPhone</button>
+      <button type="button" data-device="computer">Компьютер</button>
+    </div>
+    <section id="embedded" hidden>
+      <p id="external-hint"></p>
+      <a class="shortcut-primary" id="external-chrome" hidden>Открыть в Chrome</a>
+      <button type="button" id="copy-setup">Скопировать ссылку</button>
+    </section>
+    <section id="android" hidden>
+      <h2>Сохраните эту страницу</h2>
+      <ol>
+        <li>В Chrome нажмите <b>⋮</b> справа от адресной строки.</li>
+        <li>Если есть <b>«Установить и создать ярлык»</b>, нажмите на него и выберите <b>«Создать ярлык»</b>. В некоторых версиях пункт называется «Добавить на главный экран».</li>
+        <li>Оставьте название <b>Derby</b> и нажмите <b>«Добавить»</b>.</li>
+      </ol>
+      <details>
+        <summary>Нет такого пункта?</summary>
+        <p>Тогда можно открыть Derby через виджет закладок.</p>
+        <ol>
+          <li>Нажмите <b>⋮</b>, затем <b>☆</b> в верхней строке меню Chrome. Сохраните закладку Derby.</li>
+          <li>На главном экране телефона удерживайте пустое место и выберите <b>«Виджеты»</b> → <b>Chrome</b>.</li>
+          <li>Если доступен виджет закладок, перетащите его на экран. Открывайте Derby из списка в виджете.</li>
+        </ol>
+        <p>Если виджета нет, закладка останется в Chrome в разделе «Закладки».</p>
+      </details>
+    </section>
+    <section id="ios" hidden>
+      <h2>В Safari</h2>
+      <ol>
+        <li>На этой странице нажмите <b>«Поделиться»</b> — квадрат со стрелкой вверх. Кнопка может быть в меню <b>…</b>.</li>
+        <li>Выберите <b>«На экран „Домой“»</b>. Если есть переключатель «Открыть как веб-приложение», выключите его для запуска в браузере.</li>
+        <li>Оставьте название <b>Derby</b> и нажмите <b>«Добавить»</b>.</li>
+      </ol>
+    </section>
+    <section id="computer" hidden>
+      <h2>Перетащите корону на рабочий стол</h2>
+      <p>Уменьшите окно браузера, чтобы видеть рабочий стол. Зажмите значок ниже и перетащите его на свободное место.</p>
+      <a id="drag-derby" draggable="true" href="./" title="Derby"><img draggable="false" width="62" height="62" src="./icon-192.png" alt="">Derby</a>
+    </section>
+  </section>
+  <a id="guest-home" class="shortcut-primary" href="./">Открыть Derby</a>
+</main>
+</body></html>
