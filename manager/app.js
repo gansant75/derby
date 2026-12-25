@@ -6,18 +6,23 @@ let auth=null,data=null,request=null,generation=0,pollTimer;
 let channel;
 try{channel=new BroadcastChannel('derby.manager.signout.v1')}catch{}
 const fmt=(n)=>new Intl.NumberFormat('ru-RU').format(n)+' ₽';
-const time=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+const time=n=>String(Math.floor(n/60)%24).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 const date=v=>new Date(v).toLocaleDateString('ru-RU',{timeZone:'UTC'});
 function elem(tag,text,cls){const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;return node}
+const pageSize=20;
+let limit=pageSize;
+const bookingState=r=>r.state==='confirmed'&&r.persistent&&r.until<=data.asOf?'completed':r.state;
 function render(){
  if(!data)return;
- const active=data.rows.filter(r=>r.state==='confirmed');$('active').textContent=active.length;$('orders').textContent=active.filter(r=>r.visit.dishes.length).length;$('installs').textContent=data.installations;$('online').textContent=data.online;
- const rows=data.rows.filter(r=>!$('filter').value||String(r.visit.room)===$('filter').value);
- $('rows').replaceChildren(...rows.map(r=>{
-  const v=r.visit,node=elem('article','','order'+(r.state==='confirmed'?'':' closed'));
-  node.append(elem('span',r.state==='confirmed'?'Подтверждён':'Отменён','badge'),
+ const active=data.rows.filter(r=>bookingState(r)==='confirmed');$('active').textContent=active.length;$('orders').textContent=active.filter(r=>r.visit.dishes.length).length;$('installs').textContent=data.installations;$('online').textContent=data.online;
+ const hall=$('filter').value,status=$('state-filter').value;
+ const rows=data.rows.filter(r=>(!hall||String(r.visit.room)===hall)&&(!status||bookingState(r)===status));
+ $('older').hidden=rows.length<=limit;
+ $('rows').replaceChildren(...rows.slice(0,limit).map(r=>{
+  const state=bookingState(r),v=r.visit,node=elem('article','','order'+(state==='closed'?' closed':''));
+  node.append(elem('span',state==='confirmed'?'Подтверждён':state==='completed'?'Визит завершён':'Отменён','badge'),
    elem('h3','№ '+r.id.slice(0,6).toUpperCase()+' · Зал '+v.room+' · Стол '+v.tables.map(n=>v.room===2?20+n:n).join(', ')),
-   elem('p',date(v.date)+' · '+time(v.start)+' — '+time(v.start+v.duration)+' · гостей: '+v.guests));
+   elem('p',date(v.date)+' · '+time(v.start)+' — '+time(v.start+v.duration)+(v.start+v.duration>=1440?' (+1)':'')+' · '+v.guests+' чел.'));
   if(v.title)node.append(elem('p',v.title));
   if(v.dishes.length){const ul=elem('ul','');for(const d of v.dishes)ul.append(elem('li',d.name+' × '+d.qty+' · '+fmt(d.price*d.qty)));node.append(ul,elem('strong','Итого: '+fmt(v.total)))}else node.append(elem('p','Без блюд'));
   return node;
@@ -40,7 +45,8 @@ function loginForm(message=''){
  $('status').textContent=message;
 }
 function clearView(){
- data=null;
+ data=null;limit=pageSize;
+ $('older').hidden=true;
  $('rows').replaceChildren();
  for(const key of ['orders','active','installs','online'])$(key).textContent='—';
  $('dashboard').hidden=true;
@@ -204,7 +210,8 @@ $('resume').onclick=openPanel;
 $('forget').onclick=forgetLogin;
 $('refresh').onclick=refresh;
 $('retry').onclick=refresh;
-$('filter').onchange=render;
+$('filter').onchange=$('state-filter').onchange=()=>{limit=pageSize;render()};
+$('older').onclick=()=>{limit+=pageSize;render()};
 addEventListener('online',()=>{if(!document.hidden)refresh()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 addEventListener('pagehide',e=>{

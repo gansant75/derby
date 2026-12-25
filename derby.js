@@ -1522,7 +1522,7 @@ const checkout=(()=>{
   return {...d,tables:[d.selected],cart,total:filmPlan.total(cart)};
  }
  const heading=(name,link,label)=>'<div class="section-title page-heading"><h1>'+name+'</h1><a href="'+link+'">'+label+'</a></div>';
- const summary=v=>'<div class="v-title">'+readable(v.date)+' · '+timeText(v.start)+' – '+endText(v)+'</div><p class="v-small">Зал №'+v.room+
+ const summary=v=>'<div class="v-title">'+fmt(v.date,{day:'numeric',month:'long',year:'numeric'})+' · '+timeText(v.start)+' – '+endText(v)+'</div><p class="v-small">Зал №'+v.room+
    (v.tables.length===1?' · Стол №':' · Столы №')+visits.posTables(v).join(', ')+' · '+guestLabel(v.guests)+'</p>'+
    (v.title?'<p class="v-film">'+esc(v.title)+'</p>':'');
  const rows=v=>v.dishes.length?'<ul class="v-items">'+v.dishes.map(d=>'<li><span>'+esc(d.name)+'</span><b>× '+d.qty+'</b></li>').join('')+'</ul><div class="v-total"><span>Предзаказ</span><strong>'+money(v.total)+'</strong></div>':'<p class="v-small">Только стол, без блюд</p>';
@@ -1626,14 +1626,13 @@ const checkout=(()=>{
    showDialog('Проверьте статус','<p class="sub">'+esc(e.message)+'</p><a class="gold action" href="#mine">Мои брони</a>');
   }finally{inFlight=false;if(btn?.isConnected){btn.disabled=false;btn.textContent=s.visit.total?'Оформить заказ':'Забронировать стол';}}
  }
- const timeAt=stamp=>new Date(stamp).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+ const ongoing=r=>r.state==='confirmed'&&(!r.persistent||r.until>Date.now());
  function card(r){
-   const open=r.state==='confirmed',cancelUntil=r.cancelUntil||r.created+300000;
+   const open=ongoing(r),cancelUntil=r.cancelUntil||r.created+300000;
    return '<article class="v-panel"><div class="v-head"><span class="v-status '+(open?'ok':'')+'">'+
-     (open?'Заказ оформлен':'Заказ отменён')+'</span><b>№ '+esc(r.id.slice(0,6).toUpperCase())+'</b></div>'+
+     (open?'Заказ оформлен':r.state==='closed'?'Заказ отменён':'Визит завершён')+'</span><b>№ '+esc(r.id.slice(0,6).toUpperCase())+'</b></div>'+
      summary(r.visit)+rows(r.visit)+
-     (open?'<p class="v-small">Стол занят только в демо до '+timeAt(r.until)+' МСК. В бар ничего не отправлено.</p>'+
-       '<button class="gold action" data-add-order="'+esc(r.id)+'">Добавить блюда</button>'+
+     (open?'<button class="gold action" data-add-order="'+esc(r.id)+'">Добавить блюда</button>'+
        '<div data-cancel-deadline="'+cancelUntil+'">'+(Date.now()<cancelUntil?'<button class="draft-action" data-end-test="'+esc(r.id)+'">Отменить заказ</button>':'<p class="v-small">К сожалению, мы уже начали готовить. Отмена невозможна.</p>')+'</div>':'')+'</article>';
  }
  function paintAddition(){
@@ -1669,6 +1668,19 @@ const checkout=(()=>{
   }
  },1000);
  function outstanding(){try{return JSON.parse(demoStorage.getItem(attemptKey))}catch{return null}}
+ const historySize=10;
+ let historyLimit=historySize;
+ function renderList(container,records,pending){
+   const active=[],past=[];
+   for(const r of records)(ongoing(r)?active:past).push(r);
+   const html=pending+active.map(card).join('')+
+    (past.length?'<div class="section-title"><h2>История</h2></div>'+past.slice(0,historyLimit).map(card).join(''):'')+
+    (past.length>historyLimit?'<button class="outlined" type="button" data-older>Показать ещё</button>':'')+
+    (!records.length&&!derbyVisit.readDraft()&&!filmPlan.read()&&!pending?'<p class="guide">Пробных броней пока нет.'+(container.savedHistory?' Здесь останется история ваших визитов с этого устройства.':'')+'</p>'+book('Выбрать стол'):'');
+   if(container.lastHtml!==html){container.innerHTML=html;container.lastHtml=html;drawIcons(container)}
+   container.historyRows=records;
+   container.pendingNote=pending;
+ }
  async function showList(k,manual=false){
    const container=byId('records');
    if(!container||container.dataset.loading)return;
@@ -1681,11 +1693,10 @@ const checkout=(()=>{
     const found=waiting&&list.rows.find(r=>r.id===waiting.id);
     if(found&&!inFlight){finish(waiting,found);return}
     const pending=waiting&&!found?'<div class="v-no-cook"><strong>Отправка № '+esc(waiting.id.slice(0,6))+'</strong><p>Ответ не получен. Проверьте заявку.</p><button class="v-link" data-reconcile>Проверить отправку</button></div>':'';
-    const html=pending+list.rows.map(r=>card(r)).join('')+
-     (!list.rows.length&&!derbyVisit.readDraft()&&!filmPlan.read()&&!pending?'<p class="guide">Пробных броней пока нет. Они хранятся до 10 минут.</p>'+book('Выбрать стол'):'');
-    if(container.dataset.prev!==html){container.innerHTML=html;container.dataset.prev=html;drawIcons(container)}
+    container.savedHistory=list.persistent===true;
+    renderList(container,list.rows,pending);
     if(manual)notify('Список обновлён');
-   }catch(e){if(container.isConnected){container.dataset.prev='';container.textContent=e.message}}
+   }catch(e){if(container.isConnected){container.lastHtml='';container.historyRows=null;container.textContent=e.message}}
    finally{delete container.dataset.loading}
  }
  async function reconcile(){
@@ -1704,9 +1715,19 @@ const checkout=(()=>{
    if('foodSubmit' in d){if(draft()&&filmPlan.total(basket()))review(false,btn);else switchView('#preorder')}
    else if('checkout' in d)review(false,btn);
    else if('sendVisit' in d)send(btn);
-   else if('refresh' in d)showList(false,true);
+   else if('older' in d){
+    const container=byId('records');
+    if(container?.historyRows){
+     historyLimit+=historySize;
+     renderList(container,container.historyRows,container.pendingNote);
+    }
+   }else if('refresh' in d)showList(false,true);
    else if('reconcile' in d)reconcile();
-   else if(d.addOrder)openAddition(d.addOrder);
+   else if(d.addOrder){
+    const container=byId('records'),record=container?.historyRows?.find(r=>r.id===d.addOrder);
+    if(record&&ongoing(record))openAddition(d.addOrder);
+    else showList(false);
+   }
    else if('saveAddition' in d)saveAddition(btn);
    else if(addition&&modal.open&&byId('add-food-list')&&('more' in d||'less' in d)){
      if(addition.sending||addition.uncertain)return true;
@@ -2082,7 +2103,7 @@ function info(){
   showDialog('Проверка Derby',
     '<p class="hint">'+symbol('screen')+'<span>Матчи и сеансы из афиши Derby. Пробные показы отмечены отдельно. Акции приведены для примера. Время московское.</span></p>'+
     '<p class="hint">'+symbol('cutlery')+'<span>В меню Derby '+menuItems.length+' позиций. Цены из iiko на 24 декабря 2026 года. В карточках отмечены изображения, созданные с помощью ИИ.</span></p>'+
-    '<p class="hint">'+symbol('table')+'<span>Столы первого зала показаны по схеме. Во втором зале временно указан один ряд из пяти столов. Пробные заявки остаются здесь до 10 минут. Бронь в баре не создаётся. Оплаты нет.</span></p>'+
+    '<p class="hint">'+symbol('table')+'<span>Столы первого зала показаны по схеме. Во втором зале временно указан один ряд из пяти столов. Пробные заявки смотрите в разделе «Мои брони» на этом устройстве. В бар и iiko они не передаются. Оплаты нет.</span></p>'+
     '<button class="gold" type="button" data-close>Понятно</button>');
 }
 function book(label,g){
