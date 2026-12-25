@@ -1,5 +1,12 @@
 {
   "id": "./",
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "./manifest.webmanifest",
+      "id": "/"
+    }
+  ],
   "name": "Derby",
   "short_name": "Derby",
   "description": "Спортбар Derby. Меню, афиша и пробное бронирование столов.",

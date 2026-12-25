@@ -1,1 +1,18 @@
 :root{color-scheme:dark;font:16px/1.45 system-ui,sans-serif;background:#111414;color:#ede7da}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}main{max-width:760px;margin:auto;padding:20px 16px 40px}header{display:flex;align-items:center;gap:12px;padding:8px 0 22px;border-bottom:1px solid #494b43}header h1,header p{margin:0}header h1{font-family:Georgia,serif;color:#e5ba70;font-size:30px}header p,.note{color:#b4b8af}header button{margin-left:auto}h2{font-size:20px}button,input,select{font:inherit;border:1px solid #595b51;border-radius:8px;padding:12px;color:inherit;background:#252b29}button{cursor:pointer;background:#d8b36a;color:#191810;font-weight:700}form{max-width:420px;display:grid;gap:14px;margin:35px auto}input{width:100%}.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:22px}.metrics article,.order{background:#1b2220;border:1px solid #3b443c;padding:16px;border-radius:12px}.metrics span{display:block;color:#b9c2b9;font-size:13px}.metrics strong{font-size:32px;color:#edc681}.section{display:flex;align-items:center;justify-content:space-between;gap:12px}.note{font-size:13px}.order{margin:12px 0}.order h3{margin:4px 0 8px;font-size:18px}.order p{margin:4px 0}.order ul{padding-left:22px}.order .badge{color:#aed1b6}.closed{opacity:.65}.closed .badge{color:#ffb4a1}#status{color:#e5ba70}select{margin-left:8px}
+.install-bar{display:flex;justify-content:flex-end;max-width:100%;margin-top:4px}
+.install-app,#install-dismiss{color:#ebc987;border:0;background:transparent;min-height:44px;padding:8px 4px;font-size:15px}
+#install-dismiss{font-size:28px;line-height:1;min-width:44px}
+#install-help{width:min(420px,calc(100% - 24px));background:#18201f;border:1px solid #43514c;color:#ede7da;border-radius:20px;padding:10px 20px 20px}
+#install-help::backdrop{background:#000a}
+#install-body{display:grid;gap:14px}
+#install-body p,#install-body ol,#install-status{margin:0}
+#install-status{font-size:14px;color:#ebc987;text-align:right}
+#install-body .app-id{display:flex;align-items:center;gap:12px}
+#install-body .sub{font-size:14px;color:#bdc9c4}
+#install-body .outlined{background:transparent;color:#ebc987}
+#install-body .install-steps{padding-left:22px}
+#install-body li+li{margin-top:10px}
+#install-body .copy-url{min-width:0}
+header img,.app-id img{border-radius:11px}
+.installed .install-bar,.app-installed .install-bar,.installed #install-status{display:none}
+@media (display-mode:standalone),(display-mode:fullscreen){.install-bar{display:none}}

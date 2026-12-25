@@ -1,5 +1,5 @@
 const prefix='derby-demo-v3:'+self.registration.scope+':';
-const release=prefix+'v4-1';
+const release=prefix+'v4-2';
 const files=["./","derby.css","derby.js","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png","maskable-512.png","art-1.json"];
 const url=name=>new URL(name,self.registration.scope).href;
 const shell=files.map(url),home=url('./');
@@ -7,6 +7,7 @@ self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
    const cache=await caches.open(release);
    await cache.addAll(shell.map(uri=>new Request(uri,{cache:'reload',credentials:'omit'})));
+   await self.skipWaiting();
  })());
 });
 self.addEventListener('activate',event=>{
