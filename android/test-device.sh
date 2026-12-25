@@ -17,7 +17,10 @@ if ! [[ -e "$ANDROID_AVD_HOME/DerbyPhone.ini" ]]; then
 fi
 emulator -list-avds | grep -Fx DerbyPhone
 adb start-server
-emulator -avd DerbyPhone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -cores 2 -memory 2500 -camera-back none >"$RUNNER_TEMP/emulator.log" 2>&1 &
+DNS=$(awk '/^nameserver / && $2 !~ /^127[.]/ && $2 ~ /^[0-9.]+$/{print $2; exit}' /run/systemd/resolve/resolv.conf /etc/resolv.conf 2>/dev/null || true)
+dns_flags=()
+if [[ -n "$DNS" ]]; then dns_flags=(-dns-server "$DNS"); fi
+emulator "${dns_flags[@]}" -avd DerbyPhone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -cores 2 -memory 2500 -camera-back none >"$RUNNER_TEMP/emulator.log" 2>&1 &
 emu=$!
 trap 'kill "$emu" 2>/dev/null || true' EXIT
 timeout 75 adb wait-for-device || { tail -30 "$RUNNER_TEMP/emulator.log"; exit 1; }
@@ -26,7 +29,12 @@ for n in {1..100}; do
   sleep 2
 done
 adb shell input keyevent 82
-adb install Derby.apk
+git show 998d6bf53f086b0c3d26ff51196130e7b1c6590c:Derby.apk > "$RUNNER_TEMP/previous.apk"
+adb install "$RUNNER_TEMP/previous.apk"
+adb install -r Derby.apk
+echo "PASS signed in-place upgrade from version 1.0"
+adb shell svc wifi enable
+sleep 4
 adb shell am start -W -n io.github.gansant75.derby/.MainActivity
 for n in {1..8}; do
   sleep 3
@@ -34,6 +42,7 @@ for n in {1..8}; do
   adb exec-out cat /sdcard/guest.xml > "$RUNNER_TEMP/guest.xml"
   if grep -q 'Забронировать стол' "$RUNNER_TEMP/guest.xml" && grep -q 'Мои брони' "$RUNNER_TEMP/guest.xml"; then
     echo 'PASS Derby guest home rendered on Android 15'
+    if grep -q '3.8.0' "$RUNNER_TEMP/guest.xml"; then echo 'PASS version control on Android 15'; fi
     exit 0
   fi
 done

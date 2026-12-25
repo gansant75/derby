@@ -13,6 +13,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Build or verify with the Android SDK
         shell: bash
         run: |
@@ -20,7 +21,9 @@ jobs:
           sdk="${ANDROID_HOME:?}"
           tools=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*' | grep -E '/[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
           export PATH="$tools:$PATH"
-          if [[ -f Derby.apk ]]; then
+          version=$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' android/AndroidManifest.xml)
+          if [[ -f Derby.apk ]] && aapt2 dump badging Derby.apk | grep "versionCode='$version'" >/dev/null; then
+            echo "verify_device=1" >> "$GITHUB_ENV"
             zipalign -c 4 Derby.apk
             apksigner verify --verbose --print-certs Derby.apk
             aapt2 dump badging Derby.apk
@@ -32,5 +35,5 @@ jobs:
             base64 -w 256 build/unsigned.apk | sed 's/^/DERBY_UNSIGNED /'
           fi
       - name: Test installation and guest start on Android 15
-        if: hashFiles('Derby.apk') != ''
+        if: env.verify_device == '1'
         run: bash android/test-device.sh
