@@ -1,8 +1,8 @@
 const scope=self.registration.scope;
 const prefix='derby-demo-v3:'+scope+':';
-const release=prefix+'v7-android-apk';
+const release=prefix+'v3.8.0';
 const url=file=>new URL(file,scope).href;
-const shell=['','install.html','shortcut.html','shortcut.js','derby.css','derby.js','manifest.webmanifest','pwa.js','pwa.css'];
+const shell=['','install.html','shortcut.html','shortcut.js','derby.css','derby.js','manifest.webmanifest','pwa.js','pwa.css','updates.js','updates.css'];
 const images=['icon-180.png','icon-192.png','icon-512.png','maskable-512.png','art-1.json'];
 
 // Only cache complete, same-origin files. A temporary HTML error page must
@@ -21,7 +21,8 @@ async function preload(cache,file,optional){
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),optional?2500:15000);
  try{
-   const src=['derby.js','pwa.css','pwa.js','shortcut.js'].includes(file)?file+'?v=7':file;
+   const src=['updates.js','updates.css'].includes(file)?file+'?v=3.8.0':
+     file==='pwa.js'?file+'?v=8':['derby.js','pwa.css','shortcut.js'].includes(file)?file+'?v=7':file;
    const response=await fetch(url(src),{cache:'reload',credentials:'omit',redirect:'error',signal:controller.signal});
    if(!usable(file,response))throw Error('Missing guest resource: '+file);
    await cache.put(url(file),response);

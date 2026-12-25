@@ -1,0 +1,28 @@
+.version-brand{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+#app .mast .version-brand .brand{min-height:30px}
+#version-check{display:inline-flex;align-items:center;justify-content:center;gap:5px;margin:0;padding:2px 8px;min-height:28px;min-width:70px;appearance:none;background:transparent;border:0;border-radius:8px;color:#dfc899;font:600 13px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+#version-check::before{content:"↻";font:normal 17px/1 system-ui,sans-serif}
+.mast #version-check{align-self:stretch}
+.manager-mast #version-check{margin-left:-8px}
+#version-check:hover,#version-check:active{color:#ffe8b7;background:#f7d99812}
+#version-check:focus-visible{outline:2px solid #f4d395;outline-offset:1px}
+@media(max-width:375px){
+ .manager-mast{gap:9px}
+ .manager-mast img{width:45px;height:45px}
+ .manager-mast p{font-size:14px}
+ .manager-mast #logout{padding-inline:9px}
+}
+#version-check.has-update{background:#e8c780;color:#1a221e}
+#version-check.has-update::after{content:"↑";font-size:15px}
+#derby-updates{color-scheme:dark;box-sizing:border-box;width:min(410px,calc(100% - 28px));height:auto;max-height:88dvh;overflow:auto;position:fixed;inset:0;margin:auto;padding:24px 20px 20px;border:1px solid #49584e;border-radius:20px;background:#17201d;color:#f5f2e8;text-align:left;box-shadow:0 12px 52px #0006;font:16px/1.45 system-ui,sans-serif}
+#derby-updates:not([open]){display:none!important}
+#derby-updates[open]{display:block}
+#derby-updates::backdrop{background:#030908bf;backdrop-filter:blur(4px)}
+#derby-updates #updates-close{float:right;display:grid;place-items:center;min-height:44px;width:44px;border:0;padding:0;margin:-9px -6px 0 8px;border-radius:50%;background:#293933;color:#f5efdd;font:26px/1 system-ui;cursor:pointer}
+#derby-updates h2{color:#f7d99a;font:700 22px/1.25 system-ui,sans-serif;margin:0 0 6px}
+#updates-current{font-size:14px;color:#bccdc5;margin:0}
+#updates-result{margin:18px 0;white-space:pre-line}
+#updates-actions{display:grid;gap:10px}
+#updates-actions :is(a,button,input){box-sizing:border-box;display:block;border:1px solid transparent;width:100%;padding:12px;border-radius:12px;font:650 16px/1.3 system-ui,sans-serif;text-align:center;text-decoration:none;background:#f1d499;color:#1a211e;cursor:pointer}
+#updates-actions .secondary{background:transparent;color:#f4d294;border-color:#755f3c}
+#derby-updates :focus-visible{outline:2px solid #f4d395;outline-offset:2px}

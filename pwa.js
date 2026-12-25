@@ -25,7 +25,7 @@
      }
    });
  }
- if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ if(!guestApp&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 
  // Always let Android handle a real same-origin download during a tap. Do not
  // invoke a PWA installer, open another tab, or start a download on page load.
@@ -44,7 +44,7 @@
    if(main&&main!==apk)main.hidden=true;
    const shortcut=document.querySelector('.make-shortcut');
    if(shortcut)shortcut.hidden=true;
-   const onlineHint='После загрузки откройте Derby.apk и нажмите «Установить».';
+   const onlineHint='Если браузер запросит подтверждение, подтвердите скачивание. Откройте Derby.apk и нажмите «Установить».';
    const offlineHint='Для скачивания нужен интернет. Подключитесь к сети и нажмите кнопку ещё раз.';
    function showAndroid(){
      root.classList.toggle('installed',running());

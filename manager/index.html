@@ -1,4 +1,17 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111414"><meta name="robots" content="noindex,nofollow"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com https://*.googleusercontent.com; img-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><link rel="stylesheet" href="style.css?v=exit-2"><script defer src="install.js"></script><script defer src="store.js"></script><script defer src="app.js?v=exit-2"></script><title>Derby · Управляющий</title></head><body><main><header><img src="./icon-192.png" alt="" width="58" height="58"><div><h1>Derby</h1><p>Управляющий · демо</p></div><button id="logout" hidden>Выйти</button></header>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111414"><meta name="robots" content="noindex,nofollow"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://*.googleusercontent.com; img-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><link rel="stylesheet" href="style.css?v=exit-2">
+<link rel="stylesheet" href="./updates.css?v=1.4.0">
+<script defer src="install.js"></script><script defer src="store.js"></script><script defer src="app.js?v=exit-2"></script>
+<script defer src="./updates.js?v=1.4.0"></script>
+<title>Derby · Управляющий</title></head><body><main>
+<header class="manager-mast">
+  <img src="./icon-192.png" alt="" width="58" height="58">
+  <div class="version-brand">
+    <h1>Derby</h1>
+    <p>Управляющий · демо</p>
+    <button id="version-check" type="button" data-version="1.4.0" data-app="manager" aria-label="Версия 1.4.0. Проверить обновления" aria-haspopup="dialog" title="Проверить обновления">v1.4.0</button>
+  </div>
+  <button id="logout" hidden>Выйти</button>
+</header>
 <div class="install-bar"><button type="button" class="install-app" data-manager data-get-app aria-label="Как установить" aria-haspopup="dialog">Как установить</button></div>
 <p id="install-status" role="status"></p>
 <dialog id="install-help" aria-labelledby="install-heading">
