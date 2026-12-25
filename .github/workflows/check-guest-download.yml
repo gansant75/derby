@@ -1,0 +1,17 @@
+name: Check the published Android download
+on:
+  push:
+    branches: [guest-android]
+    paths: ['checks/download.py', '.github/workflows/check-guest-download.yml']
+permissions:
+  contents: read
+jobs:
+  verify-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Confirm APK checksum and test the download button in Chrome
+        run: python3 checks/download.py
