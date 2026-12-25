@@ -134,11 +134,14 @@ for(const k of ['arena','cine']){if(mediaCache.has(k))document.documentElement.s
 const demoMain=document.getElementById('app');
 let roomExit=null,route='#home';
 function switchView(dest,replace=false,fromBrowser=false){
- const routeTo=String(dest||'#home');
+ let routeTo=String(dest||'#home');
+ // The common preorder button follows the active visit, including a film-first draft.
+ if(routeTo==='#preorder'&&!derbyVisit.readDraft()&&filmPlan.read()&&!checkout.hasFood())routeTo='#filmplan';
  if(!fromBrowser&&routeTo!==route){
   try{history[replace?'replaceState':'pushState']({dest:routeTo},'',routeTo)}catch{}
  }
  if(page==='films'&&route!==routeTo)filmScroll=content.scrollTop;
+ if(routeTo===visitFilms&&route!==visitFilms&&page!=='filmplan'){filmTerm='';genre='';filmScroll=0}
  route=routeTo;
  if(roomExit){roomExit();roomExit=null;visits.reset()}
  if(modal.open)modal.close();
@@ -951,6 +954,10 @@ const filmPlan=(()=>{
   const minute=60000, minimum=5000, key='derby:cinema-plan:v1';
   const times=[{room:2,first:780,last:1320},{room:1,first:1260,last:1260},
     null,null,null,{room:2,first:960,last:1320},{room:2,first:780,last:1320}];
+  function inWindow(room,date,time){
+    const window=times[new Date(date).getUTCDay()];
+    return !!window&&window.room===room&&time>=window.first&&time<=window.last&&time%30===0;
+  }
   const normal=value=>String(value||'').toLowerCase().replace(/ё/g,'е').replace(/[^а-яa-z0-9+]+/g,' ').trim();
   const byId=id=>filmCatalogue.find(f=>f.id===id);
   const titleIndex=new Map(filmCatalogue.map(f=>[normal(f.title),f]));
@@ -992,7 +999,7 @@ const filmPlan=(()=>{
       const slots=[];
       for(let time=window.first;time<=window.last;time+=30){
         if(!derbyVisit.future(date,time,clock))continue;
-        const start=date+time*minute,end=start+film.minutes*minute;
+        const start=date+time*minute,end=start+duration(film)*minute;
         if(shows.some(s=>(!s.hall||s.hall===window.room) && s.start<end && start<s.end))continue;
         slots.push(time);
       }
@@ -1010,13 +1017,20 @@ const filmPlan=(()=>{
   }
   const total=cart=>menuItems.reduce((sum,d)=>sum+(cart?.[d.id]||0)*d.price,0);
   const duration=film=>Math.max(90,film.minutes);
+  function selectedTables(d){
+    const hall=d.room===1?hallTables:hallTwoTables;
+    const valid=new Set(Array.isArray(d.tables)?d.tables:[]);
+    const ids=hall.filter(t=>valid.has(t.id)&&(!d.guests||d.guests>4||!t.cap||t.cap>=d.guests)).map(t=>t.id);
+    // Migrate old drafts too, including a party reduced from 5+ to 1–4.
+    return d.guests>4?ids:ids.slice(0,1);
+  }
   function clean(d){
     if(!d||!byId(d.filmId)||![1,2].includes(d.room)||!Number.isInteger(d.date)||d.date%day||
        !Number.isInteger(d.time)||(d.guests!==null&&!derbyVisit.validParty(d.guests,true)))return null;
-    const window=times[new Date(d.date).getUTCDay()];
-    if(!window||window.room!==d.room||d.time<window.first||d.time>window.last||d.time%30)return null;
+    if(!inWindow(d.room,d.date,d.time))return null;
     return {filmId:d.filmId,room:d.room,date:d.date,time:d.time,guests:d.guests,
-      tables:Array.isArray(d.tables)?[...new Set(d.tables.filter(t=>Number.isSafeInteger(t)&&t>0&&t<=(d.room===1?hallTables:hallTwoTables).length))]:[],
+      tables:selectedTables(d),
+      tableDuration:bookingDemo.lengths.includes(d.tableDuration)?d.tableDuration:null,
       cart:cleanCart(d.cart)};
   }
   function read(){
@@ -1043,17 +1057,17 @@ const filmPlan=(()=>{
   }
   function tableList(d,clock){
     return (d.room===1?hallTables:hallTwoTables).map(t=>({...t,
-      free:visits.table(t,d.date,d.room,d.time,duration(byId(d.filmId)))==='free'}));
+      free:visits.table(t,d.date,d.room,d.time,duration(byId(d.filmId)),d.guests<=4?d.guests:1)==='free'}));
   }
   function review(d,clock,shows){
     const due=total(d.cart),remaining=Math.max(0,minimum-due);
     const available=tableList(d,clock).filter(t=>t.free&&d.tables.includes(t.id));
     const seats=available.reduce((s,t)=>s+t.cap,0);
-    const tables=derbyVisit.validParty(d.guests,true)&&available.length>0&&available.length===d.tables.length&&(d.room===2||seats>=d.guests);
+    const tables=derbyVisit.validParty(d.guests,true)&&available.length>0&&(d.guests>4||d.tables.length===1)&&available.length===d.tables.length&&(d.room===2||seats>=d.guests);
     const validTime=timeFits(d,clock,shows);
     return {seats,tables,due,remaining,validTime,complete:tables&&validTime&&!remaining};
   }
-  return {byId,normal,parseShows,visible,activeGames,options,cleanCart,minimum,duration,total,timeFits,review,tableList,read,save};
+  return {byId,inWindow,normal,parseShows,visible,activeGames,options,cleanCart,minimum,duration,total,timeFits,review,tableList,read,save};
 })();
 
 ;
@@ -1112,23 +1126,65 @@ function cinemaListings(){
   return screenings.length?'<h2 class="day-name">Ближайшие показы</h2>'+screenings.map(showRow).join(''):'<p class="cinema-note" role="status">'+notice+'</p>';
 }
 function catalogueAction(){
-  return '<a class="cinema-cta" href="'+catalogueLink+'"><strong>Выбрать фильм</strong><span>'+filmCatalogue.length+' фильмов · Залы №1 и №2</span></a>';
+  const v=derbyVisit.readDraft();
+  const link=v&&v.guests&&!v.screening&&filmFitsVisit({minutes:90},v)?visitFilms:catalogueLink;
+  return '<a class="cinema-cta" href="'+link+'"><strong>Выбрать фильм</strong><span>'+filmCatalogue.length+' фильмов · Залы №1 и №2</span></a>';
 }
+// The offer is part of the current draft. It never submits or changes the start time.
+const visitFilms='#films/visit';
+function visitStrip(v,back,label){
+  if(!v)return '';
+  const tables=visits.posTables(v),start=v.start??v.time;
+  return '<a class="visit-strip" href="'+back+'"><span><strong>'+readable(v.date)+' · '+timeText(start)+' – '+endText({start,duration:v.duration})+'</strong>'+
+    '<small>Зал №'+v.room+(tables.length?(tables.length===1?' · Стол №':' · Столы №')+tables.join(', '):'')+
+    (v.guests?' · '+guestLabel(v.guests):'')+'</small></span><b>'+label+'</b></a>';
+}
+function filmFitsVisit(f,v,cur=now()){
+  const start=v.date+v.start*60000,end=start+filmPlan.duration(f)*60000;
+  return !v.screening&&future(v.date,v.start,cur)&&v.date<=cur.date+15*day&&filmPlan.inWindow(v.room,v.date,v.start)&&
+    !shows.some(s=>(!s.hall||s.hall===v.room)&&s.start<end&&s.end>start);
+}
+function visitOffer(v,compact=false,hasFood=false){
+  const at=v.date+v.start*60000;
+  const assigned=shows.find(s=>(!s.hall||s.hall===v.room)&&s.end>at&&s.start<at+Math.min(v.duration,90)*60000);
+  const allow=!v.screening&&!assigned&&filmPlan.inWindow(v.room,v.date,v.start);
+  const title=allow?'Хотите выбрать фильм и заказать блюда?':(hasFood?'Ваш предзаказ':'Хотите заказать блюда к столу?');
+  const help=assigned?'В это время в зале показывают «'+esc(assigned.title)+'» в '+timeText(assigned.time)+'.':
+    v.screening?'Стол выбран к сеансу.':allow?'Свой фильм — при предзаказе от 5 000 ₽ на компанию.':
+    v.room===2?'Свой фильм можно заказать в пятницу с 16:00, в субботу и воскресенье с 13:00. Последнее начало в 22:00.':'Свой фильм в первом зале — по понедельникам в 21:00.';
+  const action=(path,attr,text)=>compact?'<button type="button" class="outlined" '+attr+'>'+text+'</button>':
+    '<a class="outlined" href="'+path+'" '+attr+'>'+text+'</a>';
+  return '<div class="visit-offer"><h3>'+title+'</h3><div class="visit-actions">'+
+    (allow?action(visitFilms,'data-visit-films','Выбрать фильм'):'')+
+    action('#food','data-visit-food',hasFood?'Добавить блюда':'Выбрать блюда')+
+    '</div><p>'+help+'</p></div>';
+}
+function visitContext(){return route===visitFilms?checkout.draft():null}
 function cataloguePlan(){
   return filmPlan.read()?'<a href="#filmplan">План визита</a>':'<small class="film-rule">Предзаказ от 5&nbsp;000&nbsp;₽</small>';
 }
 function filmCataloguePage(){
+  const v=visitContext();
+  if(route===visitFilms&&!v)return '<p class="guide">Выбор стола уже изменён.</p><a class="gold action" href="'+(filmPlan.read()?'#filmplan':'#preorder')+'">Вернуться к заказу</a>';
   const genres=[...new Set(filmCatalogue.map(f=>f.genre))].sort((a,b)=>a.localeCompare(b,'ru'));
-  return '<div class="section-title page-heading"><h1>Выбрать фильм</h1><a href="'+cinemaLink+'">Киноафиша</a></div>'+
+  return '<div class="section-title page-heading"><h1>Выбрать фильм</h1>'+(v?'<a href="#preorder">Без фильма</a>':'<a href="'+cinemaLink+'">Киноафиша</a>')+'</div>'+
+    (v?visitStrip(v,'#preorder','К столу')+'<p class="film-rule visit-min">Предзаказ от 5 000 ₽ на компанию. Длительность брони зависит от фильма.</p>':'')+
     '<div class="film-tools"><label class="find">'+symbol('search')+'<input type="search" id="film-search" aria-label="Найти фильм" placeholder="Найти фильм" maxlength="80" value="'+esc(filmTerm)+'"></label>'+
     '<label class="genre"><select id="genre" aria-label="Жанр"><option value="">Все жанры</option>'+genres.map(g=>'<option value="'+esc(g)+'" '+(genre===g?'selected':'')+'>'+esc(g[0].toUpperCase()+g.slice(1))+'</option>').join('')+'</select></label></div>'+
-    '<div class="section-title catalogue"><span id="film-count" aria-live="polite"></span><span id="catalogue-draft">'+cataloguePlan()+'</span></div>'+
+    '<div class="section-title catalogue"><span id="film-count" aria-live="polite"></span><span id="catalogue-draft">'+(v?'<a href="#reserve?from=preorder&amp;draft=1">Изменить время</a>':cataloguePlan())+'</span></div>'+
     '<div class="films" id="film-grid"></div><p class="guide credits">Первые 200 фильмов в <a href="https://www.kinopoisk.ru/lists/movies/top250/" target="_blank" rel="noopener noreferrer">рейтинге Кинопоиска</a> на 24 декабря 2026 года. Наличие фильма в каталоге не гарантирует показ.</p>';
 }
 function fillFilms(){
+  const v=visitContext(),cur=now();
+  if(route===visitFilms&&!v)return;
   const words=filmPlan.normal(filmTerm).split(' ');
-  const filmList=filmCatalogue.filter(f=>(!genre||f.genre===genre)&&words.every(w=>filmPlan.normal(f.title+' '+f.year).includes(w)));
-  byId('film-count').textContent=filmList.length+' из '+filmCatalogue.length;
+  const pool=v?filmCatalogue.filter(f=>filmFitsVisit(f,v,cur)):filmCatalogue;
+  const filmList=pool.filter(f=>(!genre||f.genre===genre)&&words.every(w=>filmPlan.normal(f.title+' '+f.year).includes(w)));
+  byId('film-count').textContent=filmList.length+' из '+pool.length;
+  if(!pool.length){
+    byId('film-grid').innerHTML='<div class="no-results"><p>К выбранному времени нет свободного сеанса. Стол и блюда сохранены.</p><a class="outlined" href="#preorder">Продолжить без фильма</a></div>';
+    return;
+  }
   byId('film-grid').innerHTML=filmList.length?filmList.map(f=>
     '<button type="button" class="tile" data-film="'+f.id+'" aria-haspopup="dialog">'+
     '<span class="poster">'+artwork(f.id)+'<span>'+f.rank+'</span></span><strong>'+esc(f.title)+'</strong><small>'+runtime(f.minutes)+'</small></button>').join(''):
@@ -1137,16 +1193,26 @@ function fillFilms(){
 function showFilm(id,edit=false){
   const film=filmPlan.byId(id);
   if(!film)return;
-  const d=filmPlan.read();
+  const v=visitContext(),d=filmPlan.read();
+  if(route===visitFilms){
+    if(!v||!filmFitsVisit(film,v))return render();
+    const until=endText({start:v.start,duration:filmPlan.duration(film)});
+    nextChoice={film,room:v.room,date:v.date,time:v.start,visit:v};
+    return showDialog(film.title,'<div class="film-head">'+artwork(id,false)+'<div><strong>'+film.year+' · '+runtime(film.minutes)+'</strong>'+
+      '<p>'+readable(v.date)+' · '+timeText(v.start)+' – '+until+'</p><p>Зал №'+v.room+' · Стол №'+visits.posTables(v)[0]+'</p><p>'+guestLabel(v.guests)+'</p></div></div>'+
+      (until!==endText(v)?'<p class="visit-end">С фильмом бронь закончится в '+until+' вместо '+endText(v)+'.</p>':'')+
+      '<p class="sub">Для своего фильма нужен предзаказ от 5 000 ₽ на компанию.'+(v.total?' Уже выбрано на '+money(v.total)+'.':'')+'</p>'+
+      '<button class="gold" type="button" data-build-plan>Добавить фильм к столу</button><button type="button" class="order-alt" data-close>Выбрать другой фильм</button>');
+  }
   const list=filmPlan.options(film,now(),shows);
-  const current=d?.filmId===id && list.find(v=>v.date===d.date&&v.slots.includes(d.time));
+  const current=d && list.find(v=>v.date===d.date&&v.slots.includes(d.time));
   const first=current||list[0];
   nextChoice={film,room:first?.room||2,date:first?.date,time:current?d.time:null,edit};
   showDialog(film.title,'<div class="film-head">'+artwork(id,false)+'<div><strong>'+film.year+' · '+runtime(film.minutes)+'</strong><p>'+esc(film.genre)+'</p>'+
     '<a class="source" href="https://www.kinopoisk.ru/film/'+id+'/" target="_blank" rel="noopener noreferrer">О фильме на Кинопоиске</a></div></div>'+
     '<p class="film-rule">Для показа нужны бронь стола и предзаказ от&nbsp;5&nbsp;000&nbsp;₽ на компанию.</p>'+
     (film.minutes>180?'<p class="phone">На этот фильм можно выбрать стол на весь сеанс, дольше трёх часов.</p>':'')+
-    '<div id="show-picker"></div><p class="sub">Выбор времени сохраняется как черновик. Перед отправкой нужно проверить столы и блюда.</p>');
+    '<div id="show-picker"></div><p class="sub">Дальше выберите стол и блюда. Заказ отправится по кнопке «Оформить заказ».</p>');
   updatePicker();
 }
 function updatePicker(){
@@ -1165,19 +1231,29 @@ function updatePicker(){
     (dayChoice?'<div class="choices movie-days">'+days+'</div>'+
       '<div class="time-label"><strong>Начало · МСК</strong><span aria-live="polite">'+(end?'До '+end:'')+'</span></div>'+
       '<div class="choices movie-times">'+times+'</div>':'<p class="guide">Нет подходящего времени в ближайшие 16 дней.</p>')+
-    '<button type="button" class="gold" data-build-plan '+(time===null?'disabled':'')+'>Выбрать стол</button>';
+    '<button type="button" class="gold" data-build-plan '+(time===null?'disabled':'')+'>Выбрать стол и блюда</button>';
 }
 function chooseShow(){
   const {film,room,date,time}=nextChoice;
-  const old=filmPlan.read(),same=old?.room===room&&old.date===date&&old.time===time&&old.filmId===film.id;
-  const d={filmId:film.id,room,date,time,guests:(same||nextChoice.edit&&old?.filmId===film.id)?old.guests:null,tables:same?old.tables:[],cart:old?.cart||{}};
-  if(!filmPlan.timeFits(d,now(),shows))return updatePicker();
-  if(old&&!same&&!nextChoice.edit){
-    showDialog('Изменить план визита?','<p>У вас есть черновик на фильм «'+esc(filmPlan.byId(old.filmId).title)+'». Заменим фильм или время, сохраним блюда и предложим выбрать стол заново.</p>'+
+  const v=nextChoice.visit,old=filmPlan.read();
+  if(v&&(!filmFitsVisit(film,v)||JSON.stringify(v)!==JSON.stringify(checkout.draft()))){
+    modal.close();render();return notify('Выбор изменился. Проверьте стол и время.');
+  }
+  const sameSlot=old?.room===room&&old.date===date&&old.time===time;
+  const d={filmId:film.id,room,date,time,guests:v?.guests??old?.guests??null,
+    tables:v?v.tables:sameSlot?old.tables:[],tableDuration:v?v.duration:sameSlot?old.tableDuration:null,
+    cart:v?v.cart:old?.cart||(!derbyVisit.readDraft()?checkout.basket():{})};
+  if(!filmPlan.timeFits(d,now(),shows))return v?render():updatePicker();
+  if(old&&(v||!sameSlot||old.filmId!==film.id)&&!nextChoice.edit){
+    const note=v?'Заменить его выбранным столом, фильмом и блюдами из текущего предзаказа?':
+      sameSlot?'Заменить фильм, сохранив время, столы и блюда?':'Сохраним гостей и блюда. Для другого времени нужно заново выбрать стол.';
+    showDialog('Изменить план визита?','<p>У вас есть черновик на фильм «'+esc(filmPlan.byId(old.filmId).title)+'». '+note+'</p>'+
       '<button class="gold" type="button" data-replace-plan>Изменить черновик</button><button type="button" class="draft-action" data-close>Отмена</button>');
     return;
   }
   if(!filmPlan.save(d))return notify('Не удалось сохранить черновик на устройстве');
+  if(v){derbyVisit.save(null);checkout.save({})}
+  else if(!old&&!derbyVisit.readDraft()&&filmPlan.total(d.cart))checkout.save({});
   modal.close();if(page==='filmplan')render();else switchView('#filmplan');
 }
 function filmSummary(d){
@@ -1188,17 +1264,23 @@ function movieEmpty(){return '<div class="empty-state"><h2>Выберите фи
 function movieGuests(){
   const d=filmPlan.read();
   if(d)showDialog('Сколько вас будет?',derbyVisit.guestOptions(d.guests,true)+
-    '<p class="sub">На фильм можно выбрать несколько столов.</p>');
+    '<p class="sub">До 4 гостей включительно — один стол. От 5 гостей можно выбрать несколько.</p>');
+}
+function canDropFilm(d){
+  return d.tables.length===1&&derbyVisit.validParty(d.guests)&&!derbyVisit.readDraft()&&!checkout.hasFood()&&
+    (d.room===2||hallTables.find(t=>t.id===d.tables[0])?.cap>=d.guests);
 }
 function moviePlanPage(){
   const d=filmPlan.read();
   if(!d)return movieEmpty();
   const f=filmPlan.byId(d.filmId);
+  const canDrop=canDropFilm(d);
   const intro='<div class="section-title page-heading"><h1>План визита</h1><a href="'+catalogueLink+'">К фильмам</a></div>'+
     '<div class="film-head plan-head">'+artwork(f.id,false)+'<div><strong>'+esc(f.title)+'</strong><p>Зал №'+d.room+' · '+readable(d.date)+'</p>'+
     '<p>'+timeText(d.time)+' – '+timeText(d.time+f.minutes)+(d.time+f.minutes>=1440?' (+1)':'')+' · '+runtime(f.minutes)+'</p>'+
     (f.minutes<90?'<p>Столы до '+timeText(d.time+90)+' · минимум 1 ч 30 мин</p>':'')+
-    '<button type="button" class="draft-action" data-edit-show>Изменить сеанс</button></div></div>';
+    '<button type="button" class="draft-action" data-edit-show>Изменить сеанс</button></div></div>'+
+    (canDrop?'<button type="button" class="v-link" data-no-film>Оставить стол без фильма</button>':'');
   if(!d.guests)return intro+'<p class="guide">Сначала укажите число гостей, затем выберите столы и блюда.</p>'+
     '<button class="gold action" type="button" data-film-party>Указать число гостей</button>'+
     '<button class="erase" type="button" data-remove-plan>Удалить черновик</button>';
@@ -1206,13 +1288,14 @@ function moviePlanPage(){
     '<section class="plan-block"><div class="section-title"><h2>Столы</h2>'+
     '<button type="button" class="party-edit" aria-haspopup="dialog" data-film-party>'+symbol('people')+guestLabel(d.guests)+'<i aria-hidden="true"></i></button></div>'+
     '<div id="plan-tables"></div></section><section class="plan-block"><div class="section-title"><h2>Предзаказ</h2><strong id="cart-value"></strong></div>'+
-    '<p class="film-rule" id="cart-tip"></p><div id="cart-contents"></div>'+
-    '<a href="#filmfood" class="outlined action">'+symbol('cutlery')+'Выбрать блюда</a></section>'+
+    '<p class="film-rule" id="cart-tip"></p>'+
+    '<a href="#filmfood" class="outlined action">'+symbol('cutlery')+(filmPlan.total(d.cart)?'Добавить блюда':'Выбрать блюда')+'</a><div id="cart-contents"></div></section>'+
     '<div id="review-plan"></div><button class="erase" type="button" data-remove-plan>Удалить черновик</button>';
 }
 function filmFoodPage(){
   if(!filmPlan.read())return movieEmpty();
   return '<div class="section-title page-heading"><h1>К сеансу</h1><a href="#filmplan">План визита</a></div>'+
+    visitStrip(checkout.draft(true),'#filmplan','К фильму')+
     '<label class="find">'+symbol('search')+'<input type="search" id="cart-term" placeholder="Найти блюдо" aria-label="Поиск по меню" value="'+esc(cartTerm)+'"></label>'+
     '<div class="categories">'+['Все',...categories].map((c,i)=>'<button type="button" data-group="'+(i-1)+'" aria-pressed="'+(i-1===orderGroup)+'">'+c+'</button>').join('')+'</div>'+
     '<div id="food-list"></div><div class="basket"><a class="gold action" href="#filmplan" id="basket-price"></a></div>';
@@ -1238,9 +1321,15 @@ function paintPlan(){
   if(!d.guests||!byId('plan-tables'))return;
   const live=visits.load(d.date,d.room,()=>{if(page==='filmplan')paintPlan()});
   const clock=now(),check=filmPlan.review(d,clock,shows);
+  const one=d.guests<=4;
+  const rule=one?'До 4 гостей — один стол. Нажмите на другой, чтобы сменить.':'Можно выбрать несколько столов.';
   const restricted=visits.restriction(live,d.time)==='unverified';
   if(live.events?.some(e=>e.start<d.time+filmPlan.duration(filmPlan.byId(d.filmId))&&e.end>d.time)){
     check.validTime=false;check.complete=false;
+  }
+  if(live.tables&&d.tables.some(id=>!filmPlan.tableList(d,clock).some(t=>t.id===id&&t.free))){
+    d.tables=filmPlan.tableList(d,clock).filter(t=>t.free&&d.tables.includes(t.id)).map(t=>t.id);
+    if(filmPlan.save(d)){notify('Стол недоступен на весь сеанс. Выберите другой.');return render(true)}
   }
   if(!live.tables){
     byId('plan-tables').innerHTML=live.pending?'<p class="film-rule">Проверяем столы…</p>':'<p class="v-alert">'+esc(live.error)+'</p><button class="v-link" data-retry-slots>Повторить</button>';
@@ -1249,16 +1338,16 @@ function paintPlan(){
     check.complete=false;
   }else byId('plan-tables').innerHTML=d.room===1?'<div class="choices table-choices">'+filmPlan.tableList(d,clock).map(t=>
       '<button type="button" data-pick-table="'+t.id+'" aria-pressed="'+d.tables.includes(t.id)+'" '+(t.free?'':'disabled')+'>№'+t.id+
-      '<small>'+(t.free?bookingDemo.seatsLabel(t.cap):'Занят')+'</small></button>').join('')+'</div>'+
-      '<p class="film-rule">Выберите один или несколько столов. Выбрано мест — '+check.seats+', гостей — '+d.guests+'. '+visits.label(live.channel)+'.</p>':
+      '<small>'+(one&&t.cap<d.guests?'Мало мест':t.free?bookingDemo.seatsLabel(t.cap):'Занят')+'</small></button>').join('')+'</div>'+
+      '<p class="film-rule">'+rule+(one?'':' Мест — '+check.seats+', гостей — '+d.guests+'.')+'</p>':
     '<div class="table-line" role="group" aria-label="Столы зала №2">'+filmPlan.tableList(d,clock).map(t=>
       '<button type="button" aria-label="Стол №'+(20+t.id)+'" data-pick-table="'+t.id+'" aria-pressed="'+d.tables.includes(t.id)+'" '+(t.free?'':'disabled')+'>№'+(20+t.id)+'</button>').join('')+'</div>'+
-    '<p class="film-rule">'+(live.channel==='iiko'&&d.tables.length?'В iikoFront · №'+visits.posTables(d).join(', ')+'. ':'Выберите один или несколько столов. ')+'Вместимость уточнит администратор. '+visits.label(live.channel)+'.</p>';
+    '<p class="film-rule">'+rule+' Вместимость уточнит администратор.</p>';
   byId('cart-value').textContent=money(check.due);
   byId('cart-tip').textContent=check.remaining?'До минимума 5 000 ₽ осталось '+money(check.remaining)+'.':'Минимум 5 000 ₽ набран.';
   byId('cart-contents').innerHTML=cartRows(menuItems.filter(f=>d.cart[f.id]),d.cart);
   const status=restricted?'Выберите другой сеанс.':!check.validTime?'Время уже недоступно. Выберите другой сеанс.':
-    !check.tables?'Выберите столы для всей компании.':check.remaining?'Добавьте блюда до суммы предзаказа.':'Всё готово к оформлению.';
+    !check.tables?(one?'Выберите один свободный стол.':'Выберите столы для всей компании.'):check.remaining?'Добавьте блюда до суммы предзаказа.':'Всё готово к оформлению.';
   byId('review-plan').innerHTML='<p class="check-status" role="status">'+status+'</p>'+
     '<button type="button" class="gold action" data-review '+(check.complete?'':'disabled')+'>Оформить заказ</button>'+
     '<p class="film-rule">Тест без оплаты. Фильм появится только в пробной афише.</p>';
@@ -1291,13 +1380,21 @@ function cinemaAction(btn){
   if(!['filmplan','filmfood'].includes(page))return;
   const d=filmPlan.read();
   if(!d)return;
+  if('noFilm' in data){
+    if(!canDropFilm(d))return render(true);
+    const duration=d.tableDuration||bookingDemo.lengths.find(n=>n>=filmPlan.duration(filmPlan.byId(d.filmId)))||180;
+    if(!derbyVisit.save({date:d.date,start:d.time,duration,guests:d.guests,selected:d.tables[0],room:d.room,screening:null}))return notify('Не удалось сохранить стол');
+    checkout.save(d.cart);filmPlan.save(null);switchView('#preorder',true);return;
+  }
   if('filmParty' in data)return movieGuests();
   if('partySize' in data){
     const n=Number(data.partySize);
     if(!derbyVisit.validParty(n,true))return;
     d.guests=n;
     if(!filmPlan.save(d))return notify('Не удалось сохранить выбор');
-    modal.close();return render(true);
+    modal.close();render(true);
+    if(n<=4&&d.tables.length>1)notify(filmPlan.read().tables.length?'Для компании до 4 гостей оставили один стол':'Выберите один стол по числу гостей');
+    return;
   }
   if('editShow' in data)return showFilm(d.filmId,true);
   if('retrySlots' in data){visits.reset();return paintPlan()}
@@ -1321,7 +1418,8 @@ function cinemaAction(btn){
   }
   if(data.pickTable){
     const id=+data.pickTable;
-    d.tables=d.tables.includes(id)?d.tables.filter(n=>n!==id):[...d.tables,id].sort((a,b)=>a-b);
+    if(btn.disabled||!derbyVisit.validParty(d.guests,true))return;
+    d.tables=d.tables.includes(id)?d.tables.filter(n=>n!==id):d.guests<=4?[id]:[...d.tables,id].sort((a,b)=>a-b);
   }else if('more' in data||'less' in data){
     const id=+(data.more??data.less);
     d.cart[id]=Math.min(99,Math.max(0,(d.cart[id]||0)+('more' in data?1:-1)));
@@ -1365,6 +1463,8 @@ function updateProgramme(){
     }else render(true);
   }
   if(page==='filmplan')paintPlan();
+  if(page==='films'&&route===visitFilms)fillFilms();
+  if(page==='preorder')render(true);
 }
 
 let liveRead=0, trialShows=[],publishedShows=[];
@@ -1453,24 +1553,20 @@ const checkout=(()=>{
       '<a class="v-link" href="'+url+'" aria-label="Изменить стол, время или число гостей">Изменить</a></div>'+
       '<p>'+readable(v.date)+' · '+timeText(v.start)+' – '+endText(v)+'</p>'+
       '<p class="order-party">'+symbol('people')+guestLabel(v.guests)+'</p>';
-    if(total){
-      primary='<button class="gold action" data-checkout type="button" aria-haspopup="dialog">Оформить заказ</button>';
-    }else{
-      primary='<a class="gold action" href="#food">'+symbol('cutlery')+'Выбрать блюда</a>';
-      alternative='<button class="order-alt" data-checkout type="button" aria-haspopup="dialog">Забронировать стол</button>';
-    }
+    primary='<button class="gold action" data-checkout type="button">'+(total?'Оформить заказ':'Забронировать только стол')+'</button>';
   }
-  return '<div class="order-flow"><div class="section-title page-heading"><h1>'+(ready&&!total?'Бронь стола':'Предзаказ')+'</h1><span>Без оплаты</span></div>'+
-    progress(ready,total>0)+'<section class="order-info">'+intro+'</section>'+
-    (total?'<section class="order-cart"><div class="section-title"><h2>Блюда</h2><a href="#food">Добавить ещё</a></div>'+
+  return '<div class="order-flow"><div class="section-title page-heading"><h1>'+(ready?'Ваш визит':'Предзаказ')+'</h1><span>Без оплаты</span></div>'+
+    (ready?'':progress(ready,total>0))+'<section class="order-info">'+intro+'</section>'+
+    (ready?visitOffer(v,false,!!total):'')+
+    (total?'<section class="order-cart"><div class="section-title"><h2>Блюда</h2>'+(ready?'':'<a href="#food">Добавить ещё</a>')+'</div>'+
       cartRows(menuItems.filter(f=>cart[f.id]),cart)+
       '<div class="order-sum"><span>Итого</span><strong aria-live="polite">'+money(total)+'</strong></div></section>':
-      '<p class="order-help">'+(ready?'Блюда по желанию. Чтобы заказать только стол, нажмите «Забронировать стол».':'После выбора стола можно добавить блюда или оформить бронь без них.')+'</p>')+
+      ready?'':'<p class="order-help">После выбора стола можно добавить блюда или оформить бронь без них.</p>')+
     (filmPlan.read()?'<a class="v-link" href="#filmplan">К предзаказу на фильм</a>':'')+
     '<div class="order-next">'+primary+alternative+modeNote()+'</div></div>';
  }
  function foodPage(){
-  return heading('К столу','#preorder','К предзаказу')+
+  return heading('К столу','#preorder','К предзаказу')+visitStrip(draft(),'#preorder','К столу')+
    '<label class="find">'+symbol('search')+'<input type="search" id="food-term" aria-label="Поиск по меню" placeholder="Найти блюдо" value="'+esc(term)+'"></label>'+
    '<div class="categories">'+['Все',...categories].map((c,i)=>'<button data-regular-group="'+(i-1)+'" type="button" aria-pressed="'+(i-1===group)+'">'+c+'</button>').join('')+'</div>'+
    '<div id="food-list"></div><div class="basket"><button class="gold action" id="basket-price" data-food-submit></button></div>';
@@ -1494,6 +1590,8 @@ const checkout=(()=>{
  async function review(cinema,btn){
   const v=draft(cinema);if(!v||inFlight)return;
   if(!derbyVisit.validParty(v.guests,cinema))return cinema?movieGuests():render();
+  if((!cinema||v.guests<=4)&&v.tables.length!==1)return notify('Выберите один стол');
+  if(cinema&&!filmPlan.review(v,now(),shows).complete)return render(true);
   if(outstanding()){switchView('#mine');return}
   actionDraft={visit:wire(v),id:freshID(),channel:'demo',cinema};
   return send(btn||document.querySelector('[data-checkout],[data-review]'));
@@ -1619,7 +1717,13 @@ const checkout=(()=>{
      }).catch(e=>{btn.disabled=false;if(e.status===409){modal.close();render(true)}notify(e.message)});
    }
    else if('quickAdd' in d){
-    const c=basket(),id=+d.quickAdd;c[id]=Math.min(99,(c[id]||0)+1);
+    const plan=filmPlan.read(),id=+d.quickAdd;
+    if(plan&&!derbyVisit.readDraft()&&!filmPlan.total(basket())){
+      plan.cart[id]=Math.min(99,(plan.cart[id]||0)+1);
+      if(filmPlan.save(plan))switchView('#filmplan');else notify('Не удалось добавить блюдо');
+      return true;
+    }
+    const c=basket();c[id]=Math.min(99,(c[id]||0)+1);
     if(save(c)){modal.close();if(page==='preorder')render(true);else switchView('#preorder')}
    }else if(['preorder','food'].includes(page)&&'foodPicture' in d)dishSheet(dish(+d.foodPicture));
    else if('regularGroup' in d){group=+d.regularGroup;render(true)}
@@ -1635,7 +1739,7 @@ const checkout=(()=>{
     updated=Date.now();showList(false);
    }
  },30000);
- return {pageOrder,foodPage,review,listPage,card,init,use,hasFood:()=>filmPlan.total(basket())>0};
+ return {draft,basket,save,pageOrder,foodPage,review,listPage,card,init,use,hasFood:()=>filmPlan.total(basket())>0};
 })();
 
 ;
@@ -1757,8 +1861,12 @@ function refresh(){
     }
     if(unverified&&!needsParty)return;
     $('#selection-title').textContent=needsParty?'Сколько вас?':picked?'Стол №'+visits.posNumber(state.room,picked.id):'Выберите стол';
-    $('#selection-cap').textContent=picked&&live.channel==='iiko'?'iikoFront · №'+visits.posNumber(2,picked.id):note;
-
+    $('#selection-cap').textContent=note;
+    const offer=$('#second-offer'),visible=picked&&!needsParty;
+    offer.hidden=!visible;
+    $('#second .second-view>p').hidden=!!visible;
+    const html=visible?visitOffer({...state,date:dateAt(state.day).getTime()},true,checkout.hasFood()):'';
+    if(offer.innerHTML!==html)offer.innerHTML=html;
     return;
   }
   let freeCount=0;
@@ -1839,23 +1947,17 @@ function showInfo(){
     '':'<p class="sub">Столы №21–25 стоят в один ряд. Количество мест уточнит администратор.</p>')+
     (state.screening?'<p class="sub">При смене зала начнётся выбор обычного стола.</p>':phoneHint)+'<p class="sub">'+(live.channel==='iiko'?'Данные о бронях поступают из iiko.':'Проверка внутри Derby. Реальная занятость iiko не учитывается.')+'</p><button class="gold" type="button" data-close>Понятно</button>');
 }
-function showSummary(){
+function continueVisit(dest='#preorder'){
   if(!derbyVisit.validParty(state.guests))return partySheet();
   if(visits.restriction(live,state.start)==='unverified')return dateSheet();
   if(live.error){notify(live.error);visits.reset();return refresh()}
   const table=(state.room===2?hallTwoTables:hallTables).find(t=>t.id===state.selected);
   if(!table||getStatus(table)!=='free')return refresh();
-  if(!startsFor(state.day).includes(state.start)){notify('Выберите будущее время визита');return}
-  const data=[
-    ['Зал №'+state.room,'Стол №'+visits.posNumber(state.room,table.id)+(table.cap?' · '+seatsLabel(table.cap):'')],
-    ...(state.room===2&&live.channel==='iiko'?[['iikoFront','Стол №'+visits.posNumber(2,table.id)]]:[]),
-    ['Гости',guestLabel(state.guests)],
-    ['Дата',dayText(state.day,'long')],
-    ['Время',timeText(state.start)+' – '+endText(state)],
-    ['Длительность',lengthText(state.duration)]
-  ];
-  showDialog('Ваш выбор','<div class="facts">'+data.map(([label,val])=>'<div><span>'+label+'</span><strong>'+val+'</strong></div>').join('')+'</div>'+
-    (state.screening?'<p class="sub">На весь сеанс</p>':phoneHint)+'<p class="sub">'+(live.channel==='iiko'?'Перед отправкой в iikoFront можно добавить блюда.':'Можно добавить блюда. Бронь и предзаказ останутся в демо.')+'</p><button class="gold" type="button" data-save>'+(checkout.hasFood()?'Оформить заказ':'Продолжить')+'</button><button class="draft-action" type="button" data-close>Вернуться к выбору</button>');
+  if(!startsFor(state.day).includes(state.start))return notify('Выберите будущее время визита');
+  const {start,duration,guests,selected,room,screening}=state;
+  if(!derbyVisit.save({date:dateAt(state.day).getTime(),start,duration,guests,selected,room,screening}))return notify('Не удалось сохранить выбор');
+  switchView('#preorder',true);
+  if(dest!=='#preorder')switchView(dest);
 }
 function ordinaryVisit(){
   if(!state.screening)return;
@@ -1881,17 +1983,6 @@ modal.addEventListener('click',e=>{
     if(!derbyVisit.validParty(n))return;
     state.guests=n;
     modal.close();refresh();
-    return;
-  }
-  if(e.target.closest('[data-save]')){
-    if(!derbyVisit.validParty(state.guests))return partySheet();
-    const {day,start,duration,guests,selected,room,screening}=state;
-    if(!startsFor(day).includes(start)){modal.close();notify('Выберите будущее время визита');return}
-    if(derbyVisit.save({date:dateAt(day).getTime(),start,duration,guests,selected,room,screening})){
-      modal.close();switchView('#preorder',true);if(checkout.hasFood())checkout.review(false);
-    }else{
-      modal.querySelector('.sub').textContent='Разрешите хранение данных в браузере, чтобы сохранить черновик.';
-    }
     return;
   }
   const button=e.target.closest('button[data-key]');
@@ -1927,7 +2018,15 @@ function init(){
   $('#time').addEventListener('click',timeSheet);
   $('#party').addEventListener('click',partySheet);
   $('#duration').addEventListener('click',durationSheet);
-  $('#next').addEventListener('click',showSummary);
+  const offer=document.createElement('div');
+  offer.id='second-offer';offer.hidden=true;
+  $('#second .second-view').append(offer);
+  offer.addEventListener('click',e=>{
+    if(e.target.closest('[data-visit-films]'))continueVisit(visitFilms);
+    else if(e.target.closest('[data-visit-food]'))continueVisit('#food');
+  });
+  $('#next').removeAttribute('aria-haspopup');
+  $('#next').addEventListener('click',()=>continueVisit());
   refresh();
   const paint=()=>{if(root.isConnected){drawRoom();drawIcons()}};
   paint();if(!state.guests)partySheet();
@@ -2057,8 +2156,11 @@ function dishSheet(d,p){
 function home(){
   rotation=0;
   const draft=derbyVisit.readDraft();
-  const banner=draft&&future(draft.date,draft.start,clock)?
-    '<a class="saved-visit" href="#mine">'+symbol('calendar')+'Зал №'+draft.room+' · Стол №'+visits.posNumber(draft.room,draft.selected)+'<strong>'+when(draft.date)+', '+timeText(draft.start)+'</strong></a>':'';
+  const cinema=filmPlan.read();
+  const banner=cinema&&future(cinema.date,cinema.time,clock)&&!draft?
+    '<a class="saved-visit" href="#filmplan">'+symbol('calendar')+'Зал №'+cinema.room+(cinema.tables.length?' · №'+visits.posTables(cinema).join(', '):' · Кино')+'<strong>'+when(cinema.date)+', '+timeText(cinema.time)+'</strong></a>':
+    draft&&future(draft.date,draft.start,clock)?
+    '<a class="saved-visit" href="#preorder">'+symbol('calendar')+'Зал №'+draft.room+' · Стол №'+visits.posNumber(draft.room,draft.selected)+'<strong>'+when(draft.date)+', '+timeText(draft.start)+'</strong></a>':'';
   return '<h1>Главная Derby</h1>'+banner+
     '<div class="main-book">'+book('Забронировать стол')+'</div>'+
     '<section class="block headline-board"><div class="section-title"><h2>Афиша</h2><a href="#schedule">Вся афиша</a></div>'+
@@ -2117,7 +2219,7 @@ function mine(){
 }
 function render(preserve=false){
   if(!demoMain.isConnected)return;
-  const [,dest,f,kind]=route.match(/^#([a-z]+)(?:\/([0-9]|[12][0-9]|30|saved)(?:\/(cinema|sport))?)?$/)||[];
+  const [,dest,f,kind]=(route===visitFilms?'#films':route).match(/^#([a-z]+)(?:\/([0-9]|[12][0-9]|30|saved)(?:\/(cinema|sport))?)?$/)||[];
   const returnToFilms=dest==='films'&&(page==='filmplan'||page==='reserve');
   programmeType=kind||'all';
   page=['schedule','menu','preorder','mine','films','filmplan','filmfood','food'].includes(dest)?dest:'home';
@@ -2179,10 +2281,10 @@ window.addEventListener('storage',e=>{
   if(page==='reserve'||!e.key?.startsWith('db.gas.2.'))return;
   const key=e.key.slice(9);
   if(key==='derby:cinema-plan:v1'&&page==='films'){
-    byId('catalogue-draft').innerHTML=cataloguePlan();
+    if(route===visitFilms){if(!modal.open)render(true)}else byId('catalogue-draft').innerHTML=cataloguePlan();
   }
   if(key==='derby:cinema-plan:v1'&&['filmplan','filmfood','mine'].includes(page)&&!modal.open)render(true);
-  if(key==='derby:plan:v1'&&['home','mine','preorder'].includes(page)&&!modal.open)render(true);
+  if(key==='derby:plan:v1'&&(['home','mine','preorder','food'].includes(page)||route===visitFilms)&&!modal.open)render(true);
   if(key==='derby:ordinary:cart:v1'&&['preorder','food'].includes(page)&&!modal.open)render(true);
   if(key===schedulesKey){
     try{

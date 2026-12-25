@@ -1,0 +1,16 @@
+name: Check Derby guest visit
+on:
+  push:
+    branches: [guest-visit-39]
+permissions:
+  contents: read
+jobs:
+  visit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test guest booking in mobile Chrome with isolated demo fixtures
+        run: python3 -u checks/visit.py

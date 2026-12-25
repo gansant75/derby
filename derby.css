@@ -757,3 +757,27 @@ body{background:#111414}
 .arena.darts{background:radial-gradient(circle at center,#ae392c 0 5%,#1d6b4c 5% 10%,#202825 10% 27%,#bb6742 27% 31%,#142823 31% 49%,#b9935f 49% 53%,#212e2b 53%);background-size:120px 120px;background-repeat:no-repeat;background-position:center;background-color:#172321}
 .strip-art.arena.darts{background-size:70px 70px}
 .arena.event{background:linear-gradient(135deg,#1c3e33,#9f713b)}
+
+/* Keep the booked time in view in the catalogue and both menus. */
+.visit-strip{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:54px;padding:8px 11px;background:#1a2924;border:1px solid #40594e;border-radius:13px;color:var(--white);box-shadow:0 3px 8px #0003;margin:10px 0 12px;font-size:.95rem;line-height:1.35}
+.visit-strip span{min-width:0}
+.visit-strip small{display:block;color:#cedad3;font-size:.88rem;margin-top:2px;overflow-wrap:anywhere}
+.visit-strip b{color:var(--gold);font-size:.89rem;flex-shrink:0}
+.visit-min{margin:0 0 12px}
+.visit-end{margin:12px 0 8px;color:var(--gold);line-height:1.5}
+.visit-offer{margin:17px 0 6px}
+.visit-offer h3{margin:0 0 12px;font-size:1.05rem;line-height:1.35;text-wrap:balance}
+.visit-actions{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.visit-actions .outlined{min-width:0;font-size:.99rem;padding:8px 5px;text-align:center;line-height:1.25}
+.visit-offer p,#second-offer .visit-offer p{color:#bdcbc5;font-size:.9rem;line-height:1.45;margin:10px 0 0;max-width:none;text-wrap:pretty}
+#second:has(#second-offer:not([hidden])){align-items:safe center;padding-block:6px}
+.second-view:has(#second-offer:not([hidden])){padding:16px 10px}
+.second-view:has(#second-offer:not([hidden])) .table-line{margin:16px 0 19px}
+#second-offer .visit-offer{border-top:1px solid #384942;padding-top:16px;margin-bottom:0}
+#content:has(.visit-strip){scroll-padding-top:84px}
+#content:has(.visit-strip) .basket{z-index:2}
+@container(max-width:359px){
+ .visit-strip{font-size:.87rem;padding:8px;gap:4px}
+ .visit-strip b,.visit-strip small{font-size:.81rem}
+ .visit-actions .outlined{font-size:.92rem}
+}
