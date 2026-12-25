@@ -1,0 +1,37 @@
+name: Build Derby poster packs on QA branch
+on:
+  push:
+    branches: [guest-posters-300]
+    paths:
+      - checks/films.json
+      - checks/guest-posters.py
+      - .github/workflows/guest-posters.yml
+permissions:
+  contents: read
+jobs:
+  posters:
+    if: github.repository == 'gansant75/derby' && github.ref == 'refs/heads/guest-posters-300'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check system WebP support
+        run: |
+          if ! /usr/bin/python3 -c 'from PIL import features; assert features.check("webp")'; then
+            sudo apt-get -qq update
+            sudo apt-get install -y --no-install-recommends python3-pil
+          fi
+      - name: Build and verify guest thumbnails
+        run: /usr/bin/python3 -u checks/guest-posters.py
+      - name: Return only generated JSON packs to the same QA branch
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/guest-posters-300
+          test "$(git branch --show-current)" = guest-posters-300
+          git add -A -- checks/posters/
+          if git diff --cached --quiet; then exit 0; fi
+          if git diff --cached --name-only | grep -Ev '^checks/posters/(index|art-c300-[0-9]+)\.json$'; then exit 1; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Build guest film thumbnail packs for QA'
+          git push origin HEAD:refs/heads/guest-posters-300
