@@ -1,0 +1,33 @@
+name: Build Derby guest for Android
+on:
+  push:
+    branches: [guest-android]
+    paths: ['android/**', '.github/workflows/guest-android.yml', 'Derby.apk']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build or verify with the Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:?}"
+          tools=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*' | grep -E '/[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          export PATH="$tools:$PATH"
+          if [[ -f Derby.apk ]]; then
+            zipalign -c 4 Derby.apk
+            apksigner verify --verbose --print-certs Derby.apk
+            aapt2 dump badging Derby.apk
+            sha256sum Derby.apk
+          else
+            bash android/build.sh
+            sha256sum build/unsigned.apk
+            # This is public unsigned app code only. Signing takes place off the runner.
+            base64 -w 256 build/unsigned.apk | sed 's/^/DERBY_UNSIGNED /'
+          fi
