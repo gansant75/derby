@@ -35,11 +35,13 @@ public final class MainActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(DARK);
         if (Build.VERSION.SDK_INT >= 35) {
-            root.setOnApplyWindowInsetsListener((view, insets) -> {
-                android.graphics.Insets edges = insets.getInsets(WindowInsets.Type.systemBars()
-                    | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                view.setPadding(edges.left, edges.top, edges.right, edges.bottom);
-                return insets;
+            root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                @Override public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
+                    android.graphics.Insets edges = insets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                    view.setPadding(edges.left, edges.top, edges.right, edges.bottom);
+                    return insets;
+                }
             });
         }
         web = new WebView(this);
@@ -57,7 +59,9 @@ public final class MainActivity extends Activity {
         message.addView(status);
         retry = new Button(this);
         retry.setText("Попробовать ещё раз");
-        retry.setOnClickListener(v -> open());
+        retry.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { open(); }
+        });
         message.addView(retry);
         root.addView(message);
         setContentView(root);
