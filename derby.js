@@ -1749,6 +1749,9 @@ const checkout=(()=>{
        '<div data-cancel-deadline="'+cancelUntil+'">'+(Date.now()<cancelUntil?'<button class="draft-action" data-end-test="'+esc(r.id)+'">Отменить заказ</button>':'<p class="v-small">К сожалению, мы уже начали готовить. Отмена невозможна.</p>')+'</div>':'')+'</article>';
  }
  const cartOf=v=>Object.fromEntries(v.dishes.map(d=>[d.code,d.qty]));
+ // Existing items keep their original price even if today's menu has changed.
+ const editPrice=(a,f)=>a.prices[f.id]??f.price;
+ const editTotal=a=>menuItems.reduce((sum,f)=>sum+(a.cart[f.id]||0)*editPrice(a,f),0);
  const sameCart=(a,b)=>Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>a[k]===b[k]);
  function clashes(v,f){
   const start=v.date+v.start*60000,end=start+filmPlan.duration(f)*60000;
@@ -1765,12 +1768,13 @@ const checkout=(()=>{
    if(f&&clashes(v,f))reason=reason||'Фильм пересекается с показом в афише. Выберите другой.';
    label='Заменить фильм';changed=!!f&&f.id!==v.filmId;
   }else{
-   const total=filmPlan.total(a.cart),due=v.filmId?filmPlan.minimum-total:0;
+   const total=editTotal(a),due=v.filmId?filmPlan.minimum-total:0;
    if(due>0&&!a.legacy)reason=reason||'Для показа нужно от '+money(filmPlan.minimum)+'. Добавьте ещё на '+money(due)+'.';
    label='Сохранить · '+money(total);changed=!sameCart(a.cart,cartOf(v));
   }
   const btn=byId(a.film?'save-film':'save-addition');
-  status.textContent=reason||a.error||(a.uncertain?'Ответ не получен. Повторите отправку без изменения заказа.':'');
+  const message=reason||a.error||(a.uncertain?'Ответ не получен. Повторите отправку без изменения заказа.':'');
+  if(status.textContent!==message)status.textContent=message;
   if(!btn)return false;
   btn.disabled=a.sending||!!reason||(!changed&&!a.uncertain);
   btn.textContent=a.sending?'Сохраняем…':a.uncertain?'Повторить отправку':label;
@@ -1785,6 +1789,7 @@ const checkout=(()=>{
   // A later server revision supersedes a response lost on the way back.
   if(saved&&saved.revision<(r.revision||0)){demoStorage.removeItem(key);saved=null}
   edit={r,film,key,term:'',swap:null,cart:saved?.cart||cartOf(v),filmId:saved?.filmId,
+    prices:Object.fromEntries(v.dishes.map(d=>[d.code,d.price])),
     revision:saved?.revision??(r.revision||0),operation:saved?.operation||freshID(),
     legacy:!!saved&&!film&&saved.revision===undefined,uncertain:!!saved,sending:false};
   if(film){
@@ -1809,7 +1814,7 @@ const checkout=(()=>{
  function paintFoodEdit(){
   const a=edit,selected=menuItems.filter(f=>a.cart[f.id]);
   byId('selected-food-list').innerHTML=selected.map(f=>'<div class="food-line">'+picture(f)+
-   '<span><strong>'+esc(f.name)+'</strong><small>'+money(f.price)+'</small>'+
+   '<span><strong>'+esc(f.name)+'</strong><small>'+money(editPrice(a,f))+'</small>'+
    '<button type="button" class="swap-link" data-swap-food="'+f.id+'">Заменить</button></span>'+
    '<div class="counter" data-qty="'+f.id+'">'+buttonsFor(f,a.cart[f.id])+'</div></div>').join('')||
    '<p class="sub">В предзаказе пока нет блюд.</p>';
@@ -1820,7 +1825,7 @@ const checkout=(()=>{
  function paintFoodResults(){
   const a=edit,found=findDishes(a.term).filter(f=>!a.cart[f.id]);
   byId('add-food-list').innerHTML=found.map(f=>'<div class="food-line">'+picture(f)+
-   '<span><strong>'+esc(f.name)+'</strong><small>'+money(f.price)+'</small></span>'+
+   '<span><strong>'+esc(f.name)+'</strong><small>'+money(editPrice(a,f))+'</small></span>'+
    '<div class="counter">'+buttonsFor(f,0)+'</div></div>').join('')||
    '<p class="guide">Других блюд по этому запросу нет.</p>';
  }
@@ -1847,9 +1852,9 @@ const checkout=(()=>{
  function chooseFilm(){
   const a=edit,v=a.r.visit;a.filmId=null;a.error='';
   showDialog('Заменить фильм','<p class="sub">Сейчас выбран «'+esc(v.title)+'». Начало останется в '+timeText(v.start)+', '+readable(v.date)+'.</p>'+
-    '<fieldset id="edit-fields"><label class="find">'+symbol('search')+
+    statusRow+'<fieldset id="edit-fields"><label class="find">'+symbol('search')+
     '<input type="search" id="replace-film-term" maxlength="80" placeholder="Найти фильм" aria-label="Найти фильм" value="'+esc(a.term)+'"></label>'+
-    '<div id="replace-film-list"></div></fieldset>'+statusRow);
+    '<div id="replace-film-list"></div></fieldset>');
   paintFilms();editStatus();
  }
  function paintFilms(){

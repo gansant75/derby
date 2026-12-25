@@ -213,7 +213,7 @@ def catalogue(ui):
     }), 'Unexpected set of films'
     ui.type_text('#film-search', 'Кинг')
     ui.click('[data-film="409"]')
-    ui.check_summary('Сияние', '1980', selector='#dialog')
+    ui.check_summary('Сияние', '1980', 'Кубрик', 'Кинга', selector='#dialog')
     ui.check_layout()
     assert not ui.js('return attempts.length || changes.length')
     print('PASS 300 unique films, 17 exclusions, search by author opens The Shining (1980)')
@@ -240,11 +240,12 @@ def revise(ui):
          'Replacement film did not appear in the existing booking')
     ui.check_summary('Сияние', '19:00', '21:24', '№22', 'Чесночные гренки', selector='#records')
     ui.click('[data-add-order]')
-    ui.click('#selected-food-list [data-less="1"]')
     ui.click('#selected-food-list [data-less="104"]')
     assert ui.js("return document.querySelector('#save-addition').disabled"), 'Below the 5000 cinema minimum'
+    ui.click('[data-swap-food="1"]')
     ui.type_text('#add-food-term', 'Крылья')
     ui.click('#add-food-list [data-more="0"]')
+    assert not ui.js("return document.querySelector('#selected-food-list [data-qty=\"1\"]') !== null")
     ui.click('#selected-food-list [data-more="0"]')
     ui.check_layout()
     assert ui.js('return changes.length===1')
@@ -274,7 +275,7 @@ def deadlines(ui):
     wait(lambda: ui.js("return !document.querySelector('[data-save-film]:enabled, [data-replace-film]')"),
          'Film change stayed enabled past the deadline')
     if ui.js("return !!document.querySelector('dialog[open]')"):
-        ui.click('#dialog [data-close]')
+        ui.click('#dialog .close')
     ui.js('timeLeft(120*60000+1)')
     ui.click('[data-add-order]')
     ui.click('#selected-food-list [data-more="104"]')
