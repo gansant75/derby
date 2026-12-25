@@ -1,0 +1,17 @@
+name: Check the published Derby guest QR
+on:
+  push:
+    branches: [guest-android]
+    paths: ['checks/qr.py', '.github/workflows/check-guest-qr.yml']
+permissions:
+  contents: read
+jobs:
+  verify-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test the QR destination in clean Android and iPhone Chrome emulations
+        run: python3 -u checks/qr.py
