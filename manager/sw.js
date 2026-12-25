@@ -1,8 +1,8 @@
 // Only static UI may be served offline. Never handle credentials, orders or POST requests.
 const prefix='derby-manager:'+self.registration.scope+':';
-const release=prefix+'1';
+const release=prefix+'2';
 const url=name=>new URL(name,self.registration.scope).href;
-const shell=['./','style.css','app.js','install.js','manifest.webmanifest','icon-192.png','icon-512.png'].map(url);
+const shell=['./','style.css','app.js','store.js','install.js','manifest.webmanifest','icon-192.png','icon-512.png'].map(url);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(release);
  await cache.addAll(shell.map(uri=>new Request(uri,{cache:'reload',credentials:'omit'})));

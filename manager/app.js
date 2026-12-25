@@ -1,7 +1,10 @@
 'use strict';
 const endpoint='https://script.google.com/macros/s/AKfycbyGOOjzFA2TU9Vnfwp7RhCiMseB30Gv0I6RPNU40ivDX0SRxW4E9EbVELQvWR222cmu/exec';
 const $=id=>document.getElementById(id);
-const owner=crypto.randomUUID();let token='',data=null,busy=false;
+const owner=crypto.randomUUID();
+let auth=null,data=null,request=null,generation=0;
+let channel;
+try{channel=new BroadcastChannel('derby.manager.signout.v1')}catch{}
 const fmt=(n)=>new Intl.NumberFormat('ru-RU').format(n)+' ₽';
 const time=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 const date=v=>new Date(v).toLocaleDateString('ru-RU',{timeZone:'UTC'});
@@ -21,16 +24,167 @@ function render(){
  }));
  if(!rows.length)$('rows').append(elem('p','Нет заявок.','note'));
 }
-async function refresh(){
- if(busy||!token)return;const auth=token;busy=true;$('status').textContent='Загрузка…';
- try{
-  const res=await fetch(endpoint,{method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({app:'DERBY_DEMO_V3',data:{action:'manager',owner,managerToken:token}})});
-  const d=await res.json();if(token!==auth)return;if(d.error){if(d.status===403){token='';$('login').hidden=false;$('dashboard').hidden=true;$('logout').hidden=true;data=null}throw Error(d.error)}
-  if(!Array.isArray(d.rows))throw Error('Сервер управляющего ещё не обновлён.');
-  data=d;$('login').hidden=true;$('dashboard').hidden=false;$('logout').hidden=false;$('token').value='';render();$('status').textContent='Обновлено: '+new Date(d.asOf).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК';
- }catch(e){if(token===auth||!token&&e.message.includes('доступ'))$('status').textContent=e.message||'Нет связи с сервером.'}finally{busy=false}
+function warn(text=''){
+ $('save-warning').textContent=text;
+ $('save-warning').hidden=!text;
 }
-$('login').addEventListener('submit',e=>{e.preventDefault();token=$('token').value;refresh()});
-$('logout').onclick=()=>{token='';data=null;$('dashboard').hidden=true;$('login').hidden=false;$('logout').hidden=true;$('rows').replaceChildren();$('status').textContent=''};
-$('refresh').onclick=refresh;$('filter').onchange=render;
+function loginForm(message=''){
+ $('login').hidden=false;
+ $('dashboard').hidden=true;
+ $('logout').hidden=true;
+ $('retry').hidden=true;
+ $('submit').disabled=false;
+ $('token').disabled=false;
+ $('remember').disabled=false;
+ $('status').textContent=message;
+}
+function clearView(){
+ data=null;
+ $('rows').replaceChildren();
+ for(const key of ['orders','active','installs','online'])$(key).textContent='—';
+ $('dashboard').hidden=true;
+}
+function reset(message=''){
+ generation++;
+ request?.abort();request=null;
+ auth=null;clearView();
+ $('token').value='';
+ $('remember').checked=false;
+ warn();loginForm(message);
+}
+function validSession(s){
+ return !!s&&typeof s.token==='string'&&/^[A-Za-z0-9_-]{43}$/.test(s.token)
+   &&Number.isSafeInteger(s.expiresAt)&&s.expiresAt>Date.now();
+}
+async function post(managerToken,controller,logout=false){
+ const timeout=setTimeout(()=>controller.abort(),20000);
+ try{
+  const res=await fetch(endpoint,{method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',
+    signal:controller.signal,keepalive:logout,headers:{'Content-Type':'text/plain;charset=UTF-8'},
+    body:JSON.stringify({app:'DERBY_DEMO_V3',data:{action:'manager',owner,managerToken}})});
+  if(res.status===401||res.status===403)return {status:403,error:'Нет доступа.'};
+  if(!res.ok)throw Error('network');
+  return await res.json();
+ }finally{clearTimeout(timeout)}
+}
+async function forget(){
+ const id=generation;
+ try{await managerStore.clear()}
+ catch{if(id===generation)warn('Не удалось очистить сохранённый вход на этом устройстве.')}
+}
+async function logout(){
+ const session=auth?.session;
+ reset();
+ if(!session)return;
+ const id=generation;
+ channel?.postMessage('logout');
+ const remove=forget();
+ try{
+  const result=await post({session:session.token,logout:true},new AbortController(),true);
+  if(!result.loggedOut&&result.status!==403)throw Error('logout');
+ }catch{
+  if(id===generation)$('status').textContent='Сервер не подтвердил выход. Проверьте подключение к интернету.';
+ }
+ await remove;
+}
+if(channel)channel.onmessage=e=>{
+ if(e.data==='logout'&&auth?.session)reset('Выполнен выход на этом устройстве.');
+};
+async function refresh(){
+ if(request||!auth)return;
+ const id=generation,attempt=auth;
+ const current=()=>id===generation&&request===controller;
+ const controller=new AbortController();
+ request=controller;
+ if(attempt.session&&!validSession(attempt.session)){
+  reset('Срок входа истёк. Введите код снова.');await forget();return;
+ }
+ const login=!!attempt.signingIn;
+ $('retry').hidden=true;
+ if(login){
+   $('submit').disabled=true;
+   $('token').disabled=true;
+   $('remember').disabled=true;
+ }else if(!data){
+   $('login').hidden=true;
+   $('logout').hidden=false;
+ }
+ if(!data)$('status').textContent='Проверяем вход…';
+ try{
+  const credential=attempt.session?{session:attempt.session.token}:
+    attempt.remember?{code:attempt.code,remember:true}:attempt.code;
+  const reply=await post(credential,controller);
+  if(!current())return;
+  if(reply.status===403||reply.status===401){
+    const wasSaved=!!attempt.session;
+    reset(wasSaved?'Сохранённый вход больше не действует. Введите код снова.':'Код не подошёл. Проверьте его и повторите вход.');
+    if(wasSaved)await forget();
+    return;
+  }
+  if(reply.error||reply.channel!=='demo'||!Array.isArray(reply.rows))throw Error('report');
+  if(attempt.remember){
+   if(!validSession(reply.managerSession))throw Error('session');
+   const session=reply.managerSession;
+   auth={session};
+   $('token').value='';
+   try{await managerStore.write(session)}
+   catch{if(current())warn('Не удалось сохранить вход. На этом устройстве после закрытия потребуется код.')}
+   if(!current())return;
+  }else if(login)auth={code:attempt.code};
+  // Keep the report in memory only, without any authentication material.
+  data={rows:reply.rows,online:reply.online,installations:reply.installations,asOf:reply.asOf};
+  $('login').hidden=true;$('dashboard').hidden=false;$('logout').hidden=false;
+  $('token').value='';$('remember').checked=false;
+  render();
+  $('status').textContent='Обновлено: '+new Date(data.asOf).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК';
+ }catch{
+  if(!current())return;
+  if(login){
+   auth=null;
+   loginForm('Не удалось войти. Проверьте соединение и повторите попытку.');
+  }else{
+   $('status').textContent=data?'Не удалось обновить данные. Повторим автоматически.':'Не удалось проверить вход. Повторим при подключении к интернету.';
+   $('retry').hidden=!!data;
+  }
+ }finally{if(current())request=null}
+}
+async function restore(){
+ const id=++generation;
+ let saved;
+ try{saved=await managerStore.read()}catch{
+  if(id===generation)warn('Сохранённый вход недоступен. Можно войти по коду.');
+ }
+ if(id!==generation)return;
+ if(!validSession(saved)){
+  loginForm();
+  if(saved)await forget();
+  return;
+ }
+ auth={session:saved};
+ await refresh();
+}
+$('login').addEventListener('submit',e=>{
+ e.preventDefault();
+ const code=$('token').value.trim();
+ if(!code||request||$('login').hidden)return;
+ generation++;
+ warn();auth={code,remember:$('remember').checked,signingIn:true};
+ refresh();
+});
+$('logout').onclick=logout;
+$('refresh').onclick=refresh;
+$('retry').onclick=refresh;
+$('filter').onchange=render;
+addEventListener('online',()=>{if(!document.hidden)refresh()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+addEventListener('pagehide',e=>{
+ if(e.persisted&&auth){request?.abort();request=null;clearView()}
+});
+addEventListener('pageshow',e=>{
+ if(e.persisted&&auth){
+  if(auth.session){auth=null;restore()}
+  else refresh();
+ }
+});
 setInterval(()=>{if(!document.hidden)refresh()},15000);
+restore();
