@@ -748,3 +748,12 @@ body{background:#111414}
  .installed #app[data-screen=home] .section-title{min-height:42px}
  .installed #app[data-screen=home] .section-title a{min-height:42px}
 }
+
+/* The guest calendar can span several weeks across a month boundary. */
+.dates{grid-template-columns:repeat(7,minmax(0,1fr));row-gap:6px;margin-bottom:17px}
+.dates .day-link{position:relative;min-height:57px;padding:4px 0 9px;gap:0}
+.dates .day-link.has-programme:after{content:'';position:absolute;bottom:4px;width:4px;height:4px;border-radius:50%;background:var(--gold)}
+.game-label{min-width:0;overflow-wrap:anywhere}
+.arena.darts{background:radial-gradient(circle at center,#ae392c 0 5%,#1d6b4c 5% 10%,#202825 10% 27%,#bb6742 27% 31%,#142823 31% 49%,#b9935f 49% 53%,#212e2b 53%);background-size:120px 120px;background-repeat:no-repeat;background-position:center;background-color:#172321}
+.strip-art.arena.darts{background-size:70px 70px}
+.arena.event{background:linear-gradient(135deg,#1c3e33,#9f713b)}

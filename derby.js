@@ -777,44 +777,61 @@ function findDishes(term,category=-1){
 
 ;
 'use strict';
-// Fictional weekly programme. Never used as availability data.
-const exampleSchedule = (() => {
-  const league=[
-    ['Барселона','Валенсия','Испания'],
-    ['Милан','Ювентус','Италия'],
-    ['Челси','Арсенал','Англия'],
-    ['Бавария','Боруссия','Германия'],
-    ['Арсенал','Тоттенхэм','Англия'],
-    ['Спартак','Динамо','Россия'],
-    ['Ливерпуль','Эвертон','Англия']
-  ];
-  const hockey=[['Динамо','Торпедо'],['Ак Барс','СКА'],['ЦСКА','Локомотив'],['Трактор','Авангард'],['ЦСКА','СКА'],['Спартак','Торпедо'],['Сибирь','Динамо']];
-  const late=[
-    ['Рома','Наполи','Италия'],['Вильярреал','Бетис','Испания'],['Бенфика','Порту','Португалия'],
-    ['Атлетико','Севилья','Испания'],['Реал Мадрид','Барселона','Испания'],['Интер','Милан','Италия'],['Лион','Марсель','Франция']
-  ];
-  function build(clock){
-    const events=[];
-    for(let n=0;n<7;n++){
-      const date=clock.date+n*derbyVisit.day;
-      const i=new Date(date).getUTCDay();
-      function add(time,sport,teams,competition){
-        const title=teams.join(' — ');
-        events.push({date,time,sport,teams,title,competition,id:derbyVisit.iso(date)+'-'+time});
-      }
-      add(1200,'football',league[i].slice(0,2),'Футбол · '+league[i][2]);
-      add(1260,'hockey',hockey[i],'Хоккей · КХЛ');
-      if(i===0 || i===6) add(1350,'race',[i===0?'Гран-при Италии':'Квалификация','Монца'],'Формула-1');
-      else add(1350,'football',late[i].slice(0,2),'Футбол · '+late[i][2]);
+// Display data only. Reservations and demo film requests use their own backend.
+const derbyProgramme=(()=>{
+  const cacheKey='derby:published:v1';
+  const rooms=['Зал 1','Зал 2','Оба зала'];
+  const labels={football:'Футбол',hockey:'Хоккей',basketball:'Баскетбол',nba:'НБА',
+    volleyball:'Волейбол',formula1:'Формула-1',mma:'ММА',handball:'Гандбол',baseball:'Бейсбол',
+    nfl:'Американский футбол',afl:'Австралийский футбол'};
+  const names={'Niznekamsk':'Нефтехимик','Bars Kazan':'Ак Барс','Hull City':'Халл Сити',Newcastle:'Ньюкасл',
+    Coventry:'Ковентри','Nottingham Forest':'Ноттингем Форест','Crystal Palace':'Кристал Пэлас',
+    'Minnesota Wild':'Миннесота Уайлд','Vegas Golden Knights':'Вегас Голден Найтс',Everton:'Эвертон',
+    Fulham:'Фулхэм','Columbus Blue Jackets':'Коламбус Блю Джекетс','Washington Capitals':'Вашингтон Кэпиталз',Leeds:'Лидс Юнайтед'};
+  const club=x=>Object.hasOwn(names,x)?names[x]:x;
+  const text=(x,max=100)=>typeof x==='string' ? x.trim().slice(0,max) : '';
+  function parse(raw){
+    if(!Array.isArray(raw?.movies)||!Array.isArray(raw.games))throw Error('Missing programme');
+    const games=[],seen=new Set();
+    for(const row of raw.games.slice(0,300)){
+      const start=Date.parse(row?.start),home=text(row?.home),away=text(row?.away);
+      const kind=text(row?.sport),room=text(row?.room),id=text(row?.id);
+      if(!Number.isFinite(start)||!rooms.includes(room)||!home||!/^[-a-zA-Z0-9_:]+$/.test(id)||seen.has(id))continue;
+      if(row.auto||['finished','cancelled','postponed'].includes(row.status)||kind==='rugby')continue;
+      if(kind==='football'&&/спартак|spartak|spartac/i.test(home+' '+away))continue;
+      const t=derbyVisit.now(new Date(start)),teams=[club(home),club(away)].filter(Boolean);
+      const title=teams.join(' — '),darts=/дартс|darts|\bpdc\b/i.test(title+' '+text(row.league));
+      const sport=darts?'darts':kind==='formula1'?'race':['football','hockey'].includes(kind)?kind:'event';
+      const label=Object.hasOwn(labels,kind)?labels[kind]:'';
+      const competition=[...new Set([label,text(row.league),room].filter(Boolean))].join(' · ');
+      games.push({date:t.date,time:t.mins,id,title,sport,teams,competition,room,hall:rooms.indexOf(room)+1,
+        end:t.date+(t.mins+(Number.isInteger(row.minutes)&&row.minutes>0&&row.minutes<=600?row.minutes:120))*60000});
+      seen.add(id);
     }
-    return events;
+    const movies=filmPlan.parseShows(raw.movies.filter(m=>rooms.includes(m?.room))).map(m=>({...m,published:true}));
+    return {games:games.sort((a,b)=>a.date-b.date||a.time-b.time),movies};
   }
-  return {build};
+  async function load(){
+    try{
+      const response=await fetch('./schedule.json',{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(9000)});
+      if(!response.ok)throw Error('Schedule unavailable');
+      const raw=await response.json(),data=parse(raw);
+      demoStorage.setItem(cacheKey,JSON.stringify(raw));
+      return {...data,state:'ready'};
+    }catch{
+      try{return {...parse(JSON.parse(demoStorage.getItem(cacheKey))),state:'cached'}}catch{}
+      return {games:[],movies:[],state:'failed'};
+    }
+  }
+  function merge(published,tests){
+    // Test requests may never replace or obscure the published programme.
+    return [...published,...tests.filter(t=>!published.some(p=>
+      (!p.hall||!t.hall||t.hall===p.hall)&&t.start<p.end&&p.start<t.end))]
+      .sort((a,b)=>a.start-b.start);
+  }
+  return {load,parse,merge};
 })();
-if(typeof module!=='undefined')module.exports=exampleSchedule;
 
-;
-'use strict';
 // Первые 200 позиций списка https://www.kinopoisk.ru/lists/movies/top250/ на 24.12.2026.
 // Идентификатор Кинопоиска, название, год, хронометраж в минутах, жанр.
 const filmCatalogue=[
@@ -1052,10 +1069,11 @@ const filmPlan=(()=>{
     return shows.sort((a,b)=>a.start-b.start);
   }
   function visible(shows,clock){
-    return shows.filter(s=>s.date===clock.date && s.end>stamp(clock));
+    const upcoming=shows.filter(s=>s.end>stamp(clock)&&s.date>=clock.date);
+    return upcoming.filter(s=>s.date===upcoming[0]?.date);
   }
   function activeGames(games,clock,saved){
-    const list=games.filter(g=>derbyVisit.future(g.date,g.time,clock));
+    const list=games.filter(g=>g.date>=clock.date&&g.end>stamp(clock));
     if(!list.length)return [];
     const nearest=list.filter(g=>g.date===list[0].date);
     return nearest.filter(g=>saved.has(g.id)).concat(nearest.filter(g=>!saved.has(g.id)));
@@ -1145,13 +1163,13 @@ const localTime=(s,t)=>future(s.date,s.time,t)?timeText(s.time):'Идёт';
 function programmeRows(){
   const list=filmPlan.activeGames(games,clock,starred),films=filmPlan.visible(shows,clock);
   const g=list[rotation%list.length],s=films[rotation%films.length];
-  const sport=g?'<div class="strip-game"><a class="strip" href="'+filmLink((g.date-clock.date)/day,'sport')+'" aria-label="Спорт, '+whenGame(g)+', '+esc(g.title)+'">'+
-    '<span class="strip-art arena '+g.sport+'"></span><span class="strip-time">'+(g.date===clock.date?'':"<small>"+when(g.date)+"</small>")+timeText(g.time)+'</span>'+
+  const sport=g?'<div class="strip-game"><a class="strip" href="'+filmLink((g.date-clock.date)/day,'sport')+'" aria-label="Спорт, '+esc(whenGame(g))+', '+esc(g.title)+'">'+
+    '<span class="strip-art arena '+g.sport+'"></span><span class="strip-time">'+(g.date===clock.date?'':"<small>"+when(g.date)+"</small>")+localTime(g,clock)+'</span>'+
     '<strong>'+esc(g.title)+'</strong></a>'+favorite(g)+'</div>':'';
   const cinema=s?'<a class="strip strip-film" href="'+cinemaLink+'" aria-label="Кино, '+timeText(s.time)+', '+esc(s.title)+'">'+
-    '<span class="strip-art">'+artwork(s.filmId,false)+'</span><span class="strip-time">'+localTime(s,clock)+'</span>'+
+    '<span class="strip-art">'+artwork(s.filmId,false)+'</span><span class="strip-time">'+(s.date===clock.date?'':'<small>'+when(s.date)+'</small>')+localTime(s,clock)+'</span>'+
     '<strong>'+esc(s.title)+'</strong><span class="cine-type">Кино</span></a>':'';
-  return sport+cinema;
+  return sport+cinema||'<p class="guide">'+emptyProgramme()+'</p>';
 }
 function rotateProgramme(){
   if(page!=='home'||document.hidden||modal.open||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -1168,14 +1186,14 @@ function agendaTabs(){
 }
 function showRow(s){
   return '<button class="screening" type="button" aria-haspopup="dialog" data-show="'+s.id+'">'+artwork(s.filmId)+
-    '<span><small>Кино · '+(s.date===clock.date?localTime(s,clock):readable(s.date)+', '+timeText(s.time))+'</small><strong>'+esc(s.title)+'</strong>'+
+    '<span><small>'+(s.published?'Кино':'Пробный сеанс')+' · '+(s.date===clock.date?localTime(s,clock):readable(s.date)+', '+timeText(s.time))+'</small><strong>'+esc(s.title)+'</strong>'+
     '<span>'+[esc(s.room),runtime(s.minutes)].filter(Boolean).join(' · ')+'</span></span></button>';
 }
 function showScreening(s){
   if(!s)return render(true);
   const planned=future(s.date,s.time);
-  try{demoStorage.setItem('derby:screening:v1',JSON.stringify({start:s.start,duration:filmPlan.duration(s),hall:s.hall}))}catch{}
-  const link=planned&&[1,2].includes(s.hall)&&bookingDemo.startOptions.includes(s.time)?
+  if(!s.published)try{demoStorage.setItem('derby:screening:v1',JSON.stringify({start:s.start,duration:filmPlan.duration(s),hall:s.hall}))}catch{}
+  const link=s.published?eventBooking(s):planned&&[1,2].includes(s.hall)&&bookingDemo.startOptions.includes(s.time)?
     book('Выбрать стол к '+timeText(s.time),{...s,duration:filmPlan.duration(s),screening:true}):'';
   showDialog(s.title,'<div class="show-poster">'+artwork(s.filmId,false)+'</div>'+
     (s.info?'<p>'+esc(s.info)+'</p>':'')+
@@ -1184,8 +1202,8 @@ function showScreening(s){
 }
 function cinemaListings(){
   const screenings=shows.filter(s=>s.end>clock.date+clock.mins*60000&&s.date>=clock.date);
-  const notice=feedState==='failed'?'Расписание показов сейчас недоступно.':feedState==='loading'?'Обновляем расписание…':'Пробных сеансов пока нет.';
-  return screenings.length?'<h2 class="day-name">Пробные показы</h2>'+screenings.map(showRow).join(''):'<p class="cinema-note" role="status">'+notice+'</p>';
+  const notice=feedState==='failed'?'Расписание показов сейчас недоступно.':feedState==='loading'?'Обновляем расписание…':'Пока нет запланированных показов.';
+  return screenings.length?'<h2 class="day-name">Ближайшие показы</h2>'+screenings.map(showRow).join(''):'<p class="cinema-note" role="status">'+notice+'</p>';
 }
 function cinemaTab(){
   const draft=filmPlan.read();
@@ -1429,7 +1447,7 @@ function updateProgramme(){
     const rows=byId('programme');
     if(rows){rows.innerHTML=programmeRows();drawIcons(rows)}
   }
-  if(page==='schedule'&&programmeType!=='sport'&&filter!=='saved'){
+  if(page==='schedule'){
     if(programmeType==='cinema'&&byId('screenings')){
       clock=now();
       byId('screenings').innerHTML=cinemaListings();
@@ -1438,17 +1456,36 @@ function updateProgramme(){
   if(page==='filmplan')paintPlan();
 }
 
-let liveRead=0;
+let liveRead=0, trialShows=[],publishedShows=[];
+function emptyProgramme(){
+  return feedState==='loading'?'Загружаем афишу…':feedState==='failed'?'Не удалось обновить афишу. Проверьте подключение.':'На эту дату событий пока нет.';
+}
+function refreshRows(){
+  if(modal.open)modal.addEventListener('close',updateProgramme,{once:true});else updateProgramme();
+}
 async function readScreen(force=false){
   if((readingScreen||document.hidden)&&!force)return;
   readingScreen=true;
   const my=++liveRead;
-  let entries=[],state='failed';
-  try{const d=await ask('shows');entries=filmPlan.parseShows(d.movies);state='ready'}catch{}
-  if(my!==liveRead)return;readingScreen=false;
-  if(feedState===state&&JSON.stringify(entries)===JSON.stringify(shows))return;
-  shows=entries;feedState=state;
-  if(modal.open)modal.addEventListener('close',updateProgramme,{once:true});else updateProgramme();
+  // A slow demo reservation service must not hold back the actual listings.
+  function apply(next){
+    if(my!==liveRead)return;
+    const entries=derbyProgramme.merge(publishedShows,trialShows);
+    if(next.state===feedState&&JSON.stringify(entries)===JSON.stringify(shows)&&JSON.stringify(next.games)===JSON.stringify(games))return;
+    shows=entries;games=next.games;feedState=next.state;
+    refreshRows();
+  }
+  await Promise.allSettled([
+    derbyProgramme.load().then(data=>{
+      if(my!==liveRead)return;
+      publishedShows=data.movies;apply(data);
+    }),
+    ask('shows').then(d=>{
+      if(my!==liveRead)return;
+      trialShows=filmPlan.parseShows(d.movies);apply({games,state:feedState});
+    })
+  ]);
+  if(my===liveRead)readingScreen=false;
 }
 
 ;
@@ -1704,7 +1741,7 @@ if(query.get('room')==='2'){state.room=2;state.selected=null}
 const closeRoom=document.querySelector('.exit-room');
 if(['schedule','menu','preorder','mine','filmplan','filmfood'].includes(source)){
   const filter=query.get('filter'),kind=query.get('type');
-  closeRoom.href='#'+source+(source==='schedule'&&/^(saved|[0-6])$/.test(filter)?'/'+filter+(['sport','cinema'].includes(kind)?'/'+kind:''):'');
+  closeRoom.href='#'+source+(source==='schedule'&&/^(saved|[0-9]|[12][0-9]|30)$/.test(filter)?'/'+filter+(['sport','cinema'].includes(kind)?'/'+kind:''):'');
 }
 const preset=derbyVisit.parseRequest(params,initial);
 if(preset){
@@ -2003,11 +2040,11 @@ const money=price=>price.toLocaleString('ru-RU')+' ₽';
 const picture=(d,load='lazy')=>imageFor('d'+d.id,640,480,load==='lazy');
 const dish=id=>menuItems.find(d=>d.id===id);
 const schedulesKey='derby:games:v1';
-let clock=now(), games=exampleSchedule.build(clock), page='home',filter='0',category=-1,searchTerm='',timer;
+let clock=now(), games=[], page='home',filter='0',category=-1,searchTerm='',timer;
 let starred=new Set();
 try{
   const keys=JSON.parse(demoStorage.getItem(schedulesKey)||'[]');
-  if(Array.isArray(keys))starred=new Set(games.map(g=>g.id).filter(k=>keys.includes(k)));
+  if(Array.isArray(keys))starred=new Set(keys.filter(k=>typeof k==='string'&&/^[-a-zA-Z0-9_:]{1,100}$/.test(k)));
 }catch{}
 function notify(text){
   clearTimeout(timer);
@@ -2028,7 +2065,7 @@ function showDialog(title,body){
 }
 function info(){
   showDialog('Проверка Derby',
-    '<p class="hint">'+symbol('screen')+'<span>Матчи и акции приведены для примера. Киносеансы появляются при пробном заказе фильма. Время московское.</span></p>'+
+    '<p class="hint">'+symbol('screen')+'<span>Матчи и сеансы из афиши Derby. Пробные показы отмечены отдельно. Акции приведены для примера. Время московское.</span></p>'+
     '<p class="hint">'+symbol('cutlery')+'<span>В меню Derby '+menuItems.length+' позиций. Цены из iiko на 24 декабря 2026 года. В карточках отмечены изображения, созданные с помощью ИИ.</span></p>'+
     '<p class="hint">'+symbol('table')+'<span>Столы первого зала показаны по схеме. Во втором зале временно указан один ряд из пяти столов. Пробные заявки остаются здесь до 10 минут. Бронь в баре не создаётся. Оплаты нет.</span></p>'+
     '<button class="gold" type="button" data-close>Понятно</button>');
@@ -2043,26 +2080,35 @@ function book(label,g){
   if(g?.screening)args.set('screening',g.start);
   return '<a class="gold action" href="#reserve'+(args.size?'?'+args.toString():'')+'">'+symbol('date')+label+'</a>';
 }
+// The demo reservation API accepts half-hour slots only. Never change the advertised start.
+function eventBooking(g){
+  if(!g||!future(g.date,g.time)||g.date>now().date+15*day)return '';
+  const time=bookingDemo.startOptions.filter(t=>t<=g.time&&future(g.date,t)).at(-1);
+  if(time===undefined)return '';
+  const duration=bookingDemo.lengths.find(n=>n*60000>=g.end-(g.date+time*60000))||180;
+  return book('Выбрать стол к '+timeText(time),{...g,time,duration});
+}
 function favorite(g){
   const saved=starred.has(g.id);
   return '<button class="save-game" type="button" data-save-game="'+g.id+'" aria-label="'+
-    (saved?'Убрать из сохранённых, ':'Сохранить, ')+g.title+'" aria-pressed="'+saved+'">'+symbol(saved?'bookmarked':'bookmark')+'</button>';
+    (saved?'Убрать из сохранённых, ':'Сохранить, ')+esc(g.title)+'" aria-pressed="'+saved+'">'+symbol(saved?'bookmarked':'bookmark')+'</button>';
 }
 function gameRow(g,markDay=false){
-  const past=!future(g.date,g.time,clock);
+  const past=g.end<=clock.date+clock.mins*60000;
   return '<div class="game-row'+(past?' past':'')+'">'+
     '<button class="game" type="button" data-event="'+g.id+'" aria-haspopup="dialog">'+
-    '<span class="slot">'+timeText(g.time)+'</span>'+
-    '<span class="game-label"><strong>'+g.title+'</strong><span>'+
-    (markDay?when(g.date)+' · ':'')+g.competition+'</span></span></button>'+favorite(g)+'</div>';
+    '<span class="slot">'+(!past&&!future(g.date,g.time,clock)?'Идёт':timeText(g.time))+'</span>'+
+    '<span class="game-label"><strong>'+esc(g.title)+'</strong><span>'+
+    (markDay?when(g.date)+' · ':'')+esc(g.competition)+'</span></span></button>'+favorite(g)+'</div>';
 }
 function gameSheet(g){
+  if(!g)return;
   const active=future(g.date,g.time);
   showDialog(g.title,'<div class="arena scene '+g.sport+'"></div>'+
-    '<div class="facts"><div><span>'+g.competition+'</span><strong>'+timeText(g.time)+' МСК</strong></div>'+
+    '<div class="facts"><div><span>'+esc(g.competition)+'</span><strong>'+timeText(g.time)+' МСК</strong></div>'+
     '<div><span>Дата</span><strong>'+readable(g.date)+'</strong></div></div>'+
-    (active?'<p class="sub">На схеме уже будут выбраны дата и время начала трансляции. Их можно изменить.</p>'+
-      book('Выбрать стол к '+timeText(g.time),g):
+    (active?'<p class="sub">Время брони можно изменить на схеме зала.</p>'+
+      eventBooking(g):
       '<p class="sub">Время начала уже прошло. Для визита можно выбрать другое время.</p>'+book('Выбрать другое время')));
 }
 function setFavorite(id){
@@ -2113,23 +2159,26 @@ function schedule(){
   const saved=filter==='saved', idx=saved?0:Number(filter);
   const title='<div class="section-title page-heading"><h1>Афиша</h1><a class="bookmarks" href="#schedule/'+(saved?'0':'saved')+'">'+
     symbol(saved?'date':'bookmark')+(saved?'Все даты':'Сохранённые')+'</a></div>';
-  if(!saved&&programmeType==='cinema')return title+agendaTabs()+cinemaTab();
+  const status=feedState==='cached'?'<p class="guide">Нет связи. Показана последняя сохранённая афиша.</p>':'';
+  if(!saved&&programmeType==='cinema')return title+agendaTabs()+status+cinemaTab();
   const upcoming=games.filter(g=>saved?starred.has(g.id):g.date===clock.date+idx*day);
-  const first=upcoming.find(g=>future(g.date,g.time,clock));
-  const days=Array.from({length:7},(_,i)=>{
+  const eventDates=new Set([...games,...(programmeType==='all'?shows:[])].map(item=>item.date));
+  const last=Math.max(clock.date,...eventDates);
+  const count=Math.max(7,idx+1,Math.min(31,1+Math.round((last-clock.date)/day)));
+  const days=Array.from({length:count},(_,i)=>{
     const date=clock.date+i*day;
-    return '<a href="'+filmLink(i,programmeType)+'" class="day-link" aria-label="'+readable(date)+'" '+(idx===i?'aria-current="date"':'')+'>'+
+    return '<a href="'+filmLink(i,programmeType)+'" class="day-link'+(eventDates.has(date)?' has-programme':'')+'" aria-label="'+readable(date)+'" '+(idx===i?'aria-current="date"':'')+'>'+
       '<span>'+fmt(date,{weekday:'short'})+'</span><strong>'+new Date(date).getUTCDate()+'</strong></a>';
   });
   const movies=!saved&&programmeType==='all'?shows.filter(s=>s.date===clock.date+idx*day&&s.end>clock.date+clock.mins*60000):[];
   const items=[...upcoming,...movies].sort((a,b)=>a.date-b.date||a.time-b.time);
-  return title+(!saved?agendaTabs()+'<div class="dates">'+days.join('')+'</div>':'')+
+  return title+(!saved?agendaTabs()+'<div class="dates">'+days.join('')+'</div>':'')+status+
     '<h2 class="day-name">'+(saved?'Сохранённые':(idx<2?when(clock.date+idx*day)+', ':'')+readable(clock.date+idx*day))+'</h2>'+
     (items.length?'<div class="game-list">'+items.map(g=>g.teams?gameRow(g,saved):showRow(g)).join('')+'</div>'+
-      '<p class="guide">Спортивная афиша для примера. Время московское.</p>':
-      '<p class="guide">Здесь появятся трансляции, которые вы отметите закладкой.</p>')+
+      '<p class="guide">Время московское.</p>':
+      '<p class="guide">'+(saved?'Здесь появятся трансляции, которые вы отметите закладкой.':emptyProgramme())+'</p>')+
     (!saved&&programmeType==='all'?'<a class="cinema-cta" href="'+cinemaLink+'"><strong>Выбрать фильм</strong><span>200 фильмов · Залы №1 и №2</span></a>':'')+
-    '<div class="lower-action">'+(first?book('Выбрать стол к '+timeText(first.time),first):book('Забронировать стол'))+'</div>';
+    '<div class="lower-action">'+(eventBooking(items.find(v=>future(v.date,v.time,clock)))||book('Забронировать стол'))+'</div>';
 }
 function menu(){
   return '<div class="section-title page-heading"><h1>Меню</h1><span id="item-count" aria-live="polite"></span></div>'+
@@ -2157,12 +2206,12 @@ function mine(){
 }
 function render(preserve=false){
   if(!demoMain.isConnected)return;
-  const [,dest,f,kind]=route.match(/^#([a-z]+)(?:\/([0-6]|saved)(?:\/(cinema|sport))?)?$/)||[];
+  const [,dest,f,kind]=route.match(/^#([a-z]+)(?:\/([0-9]|[12][0-9]|30|saved)(?:\/(cinema|sport))?)?$/)||[];
   const returnToFilms=page==='filmplan'&&kind==='cinema';
   programmeType=kind||'all';
   page=['schedule','menu','preorder','mine','filmplan','filmfood','food'].includes(dest)?dest:'home';
   demoMain.dataset.screen=page;
-  clock=now();games=exampleSchedule.build(clock);
+  clock=now();
   filter=f||'0';
   if(modal.open)modal.close();
   const top=preserve?content.scrollTop:returnToFilms?filmScroll:0;
@@ -2224,7 +2273,7 @@ window.addEventListener('storage',e=>{
   if(key===schedulesKey){
     try{
       const keys=JSON.parse(e.newValue||'[]');
-      if(Array.isArray(keys))starred=new Set(games.map(g=>g.id).filter(k=>keys.includes(k)));
+      if(Array.isArray(keys))starred=new Set(keys.filter(k=>typeof k==='string'&&/^[-a-zA-Z0-9_:]{1,100}$/.test(k)));
     }catch{return}
     if(['home','schedule'].includes(page)&&!modal.open)render(true);
   }
@@ -2241,7 +2290,7 @@ setInterval(()=>{
   if(t.date!==clock.date||games.some(g=>future(g.date,g.time,clock)!==future(g.date,g.time,t)))return render(true);
   if(t.mins!==clock.mins){
     clock=t;
-    if(shows.length||page==='filmplan')updateProgramme();
+    if(games.length||shows.length||page==='filmplan')updateProgramme();
   }
 },5000);
 render();

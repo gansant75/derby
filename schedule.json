@@ -1,0 +1,344 @@
+{
+  "games": [
+    {
+      "id": "hockey:430813",
+      "sport": "hockey",
+      "home": "Металлург Мг",
+      "away": "Авангард",
+      "league": "КХЛ",
+      "start": "2026-12-25T14:00:00.000Z",
+      "room": "Зал 1",
+      "minutes": 155
+    },
+    {
+      "id": "hockey:430814",
+      "sport": "hockey",
+      "home": "Niznekamsk",
+      "away": "Bars Kazan",
+      "league": "КХЛ",
+      "start": "2026-12-25T16:00:00.000Z",
+      "room": "Зал 1",
+      "minutes": 155
+    },
+    {
+      "id": "hockey:430815",
+      "sport": "hockey",
+      "home": "Локомотив",
+      "away": "Спартак",
+      "league": "КХЛ",
+      "start": "2026-12-26T13:30:00.000Z",
+      "room": "Зал 1",
+      "minutes": 155
+    },
+    {
+      "id": "football:1557532",
+      "sport": "football",
+      "home": "Hull City",
+      "away": "Ливерпуль",
+      "league": "АПЛ",
+      "start": "2026-12-26T17:30:00.000Z",
+      "room": "Зал 1",
+      "minutes": 120
+    },
+    {
+      "id": "football:1557535",
+      "sport": "football",
+      "home": "Newcastle",
+      "away": "Манчестер Сити",
+      "league": "АПЛ",
+      "start": "2026-12-26T20:00:00.000Z",
+      "room": "Зал 1",
+      "minutes": 120
+    },
+    {
+      "id": "calendar:khl-7965231",
+      "sport": "hockey",
+      "home": "Авангард",
+      "away": "Динамо Москва",
+      "league": "КХЛ",
+      "start": "2026-12-27T11:00:00.000Z",
+      "room": "Зал 1",
+      "minutes": 155
+    },
+    {
+      "id": "manual:derby-20261227-1700",
+      "sport": "football",
+      "home": "Coventry",
+      "away": "Челси",
+      "league": "АПЛ",
+      "start": "2026-12-27T14:00:00.000Z",
+      "room": "Зал 1",
+      "minutes": 120
+    },
+    {
+      "id": "manual:derby-20261227-1930",
+      "sport": "football",
+      "home": "Манчестер Юнайтед",
+      "away": "Nottingham Forest",
+      "league": "АПЛ",
+      "start": "2026-12-27T16:30:00.000Z",
+      "room": "Зал 1",
+      "minutes": 120
+    },
+    {
+      "id": "manual:derby-20261227-2200",
+      "sport": "football",
+      "home": "Crystal Palace",
+      "away": "Арсенал",
+      "league": "АПЛ",
+      "start": "2026-12-27T19:00:00.000Z",
+      "room": "Зал 1",
+      "minutes": 120
+    },
+    {
+      "id": "manual:derby-pdc-20261228-1530",
+      "sport": "other",
+      "home": "Дартс. ЧМ PDC",
+      "away": "3-й круг",
+      "league": "Дневная сессия",
+      "start": "2026-12-28T12:30:00.000Z",
+      "room": "Зал 1",
+      "minutes": 180
+    },
+    {
+      "id": "calendar:khl-7997363",
+      "sport": "hockey",
+      "home": "Локомотив",
+      "away": "Лада",
+      "league": "КХЛ",
+      "start": "2026-12-28T16:00:00.000Z",
+      "room": "Зал 1",
+      "minutes": 155
+    },
+    {
+      "id": "manual:derby-20261228-2200",
+      "sport": "hockey",
+      "home": "Minnesota Wild",
+      "away": "Vegas Golden Knights",
+      "league": "НХЛ",
+      "start": "2026-12-28T19:00:00.000Z",
+      "room": "Зал 1",
+      "minutes": 155
+    },
+    {
+      "id": "calendar:khl-8021909",
+      "sport": "hockey",
+      "home": "Авангард",
+      "away": "Нефтехимик",
+      "league": "КХЛ",
+      "start": "2026-12-29T13:30:00.000Z",
+      "room": "Зал 1",
+      "minutes": 155
+    },
+    {
+      "id": "calendar:khl-8021907",
+      "sport": "hockey",
+      "home": "ЦСКА",
+      "away": "Спартак",
+      "league": "КХЛ",
+      "start": "2026-12-29T16:30:00.000Z",
+      "room": "Зал 1",
+      "minutes": 155
+    },
+    {
+      "id": "manual:derby-20261229-2315",
+      "sport": "football",
+      "home": "Everton",
+      "away": "Манчестер Сити",
+      "league": "АПЛ",
+      "start": "2026-12-29T20:15:00.000Z",
+      "room": "Зал 1",
+      "minutes": 120
+    },
+    {
+      "id": "manual:derby-pdc-20261230-1530",
+      "sport": "other",
+      "home": "Дартс. ЧМ PDC",
+      "away": "1/8 финала",
+      "league": "Дневная сессия",
+      "start": "2026-12-30T12:30:00.000Z",
+      "room": "Зал 1",
+      "minutes": 210
+    },
+    {
+      "id": "calendar:khl-8023093",
+      "sport": "hockey",
+      "home": "Локомотив",
+      "away": "Ак Барс",
+      "league": "КХЛ",
+      "start": "2026-12-30T16:30:00.000Z",
+      "room": "Зал 1",
+      "minutes": 155
+    },
+    {
+      "id": "manual:derby-20261230-2230",
+      "sport": "football",
+      "home": "Fulham",
+      "away": "Арсенал",
+      "league": "АПЛ",
+      "start": "2026-12-30T19:30:00.000Z",
+      "room": "Зал 1",
+      "minutes": 120
+    },
+    {
+      "id": "manual:derby-20261231-2200",
+      "sport": "hockey",
+      "home": "Columbus Blue Jackets",
+      "away": "Washington Capitals",
+      "league": "НХЛ",
+      "start": "2026-12-31T19:00:00.000Z",
+      "room": "Зал 1",
+      "minutes": 155
+    },
+    {
+      "id": "manual:derby-pdc-20270101-1530",
+      "sport": "other",
+      "home": "Дартс. ЧМ PDC",
+      "away": "Четвертьфиналы",
+      "league": "Дневная сессия",
+      "start": "2027-01-01T12:30:00.000Z",
+      "room": "Зал 1",
+      "minutes": 210
+    },
+    {
+      "id": "manual:derby-20270101-2300",
+      "sport": "football",
+      "home": "Leeds",
+      "away": "Everton",
+      "league": "АПЛ",
+      "start": "2027-01-01T20:00:00.000Z",
+      "room": "Зал 1",
+      "minutes": 120
+    }
+  ],
+  "movies": [
+    {
+      "title": "Отпуск по обмену",
+      "info": "2006, романтическая комедия. Джуд Лоу, Камерон Диас",
+      "start": "2026-12-25T15:00:00.000Z",
+      "room": "Зал 2",
+      "minutes": 138,
+      "enabled": true
+    },
+    {
+      "title": "Семьянин",
+      "info": "2000, Рождественская сказка. Николай Кейдж",
+      "start": "2026-12-25T17:25:00.000Z",
+      "room": "Зал 2",
+      "minutes": 125,
+      "enabled": true
+    },
+    {
+      "title": "Чарли и шоколадная фабрика",
+      "info": "2005, фэнтези, комедия. Джонни Депп",
+      "start": "2026-12-26T15:00:00.000Z",
+      "room": "Зал 2",
+      "minutes": 115,
+      "enabled": true
+    },
+    {
+      "title": "Рождественские хроники",
+      "info": "2018, комедия. Курт Рассел",
+      "start": "2026-12-27T15:00:00.000Z",
+      "room": "Зал 2",
+      "minutes": 144,
+      "enabled": true
+    },
+    {
+      "title": "Один дома",
+      "info": "1990 · Семейная комедия · Маколей Калкин, Джо Пеши",
+      "start": "2026-12-30T15:00:00.000Z",
+      "room": "Зал 2",
+      "minutes": 103,
+      "enabled": true
+    },
+    {
+      "title": "Один дома 2: Затерянный в Нью-Йорке",
+      "info": "1992 · Семейная комедия · Маколей Калкин, Джо Пеши",
+      "start": "2026-12-30T17:15:00.000Z",
+      "room": "Зал 2",
+      "minutes": 119,
+      "enabled": true
+    },
+    {
+      "title": "Клаус",
+      "info": "2019 · Рождественский мультфильм · Почтальон и мастер игрушек меняют жизнь целого города",
+      "start": "2027-01-06T15:00:00.000Z",
+      "room": "Зал 2",
+      "minutes": 96,
+      "enabled": true
+    },
+    {
+      "title": "Гарри Поттер и философский камень",
+      "info": "2001 · Фэнтези · Первый год Гарри в Хогвартсе",
+      "start": "2027-01-06T17:15:00.000Z",
+      "room": "Зал 2",
+      "minutes": 152,
+      "enabled": true
+    },
+    {
+      "title": "1+1",
+      "info": "2011 · Трагикомедия · Франсуа Клюзе, Омар Си",
+      "start": "2027-01-07T15:00:00.000Z",
+      "room": "Зал 2",
+      "minutes": 112,
+      "enabled": true
+    },
+    {
+      "title": "Зеленая книга",
+      "info": "2018 · Комедийная драма · Вигго Мортенсен, Махершала Али",
+      "start": "2027-01-07T17:15:00.000Z",
+      "room": "Зал 2",
+      "minutes": 130,
+      "enabled": true
+    },
+    {
+      "title": "Гонка",
+      "info": "2013 · Спортивная драма · Джеймс Хант и Ники Лауда в борьбе за титул Формулы-1",
+      "start": "2027-01-08T15:00:00.000Z",
+      "room": "Зал 2",
+      "minutes": 123,
+      "enabled": true
+    },
+    {
+      "title": "Ford против Ferrari",
+      "info": "2019 · Спортивная драма · Кристиан Бэйл, Мэтт Дэймон",
+      "start": "2027-01-08T17:15:00.000Z",
+      "room": "Зал 2",
+      "minutes": 152,
+      "enabled": true
+    },
+    {
+      "title": "Назад в будущее",
+      "info": "1985 · Фантастическая комедия · Майкл Джей Фокс, Кристофер Ллойд",
+      "start": "2027-01-09T15:00:00.000Z",
+      "room": "Зал 2",
+      "minutes": 116,
+      "enabled": true
+    },
+    {
+      "title": "Назад в будущее 2",
+      "info": "1989 · Фантастическая комедия · Марти и Док отправляются в 2015 год",
+      "start": "2027-01-09T17:15:00.000Z",
+      "room": "Зал 2",
+      "minutes": 108,
+      "enabled": true
+    },
+    {
+      "title": "Пеле: Рождение легенды",
+      "info": "2015 · Спортивная драма · Путь Пеле к первому чемпионату мира",
+      "start": "2027-01-10T15:00:00.000Z",
+      "room": "Зал 2",
+      "minutes": 107,
+      "enabled": true
+    },
+    {
+      "title": "Поймай меня, если сможешь",
+      "info": "2002 · Криминальная комедия · Леонардо ДиКаприо, Том Хэнкс",
+      "start": "2027-01-10T17:15:00.000Z",
+      "room": "Зал 2",
+      "minutes": 141,
+      "enabled": true
+    }
+  ]
+}
