@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Install and launch the guest APK on an ephemeral Android 15 emulator.
+set -euo pipefail
+export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+image='system-images;android-35;google_apis;x86_64'
+if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+  sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+fi
+sdkmanager --install 'emulator' "$image" > "$RUNNER_TEMP/sdk.log" || { tail "$RUNNER_TEMP/sdk.log"; exit 1; }
+echo no | avdmanager create avd --name DerbyPhone --package "$image" --device pixel_6 --force
+adb start-server
+emulator -avd DerbyPhone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 -memory 2500 -camera-back none >"$RUNNER_TEMP/emulator.log" 2>&1 &
+emu=$!
+trap 'kill "$emu" 2>/dev/null || true' EXIT
+timeout 75 adb wait-for-device || { tail -30 "$RUNNER_TEMP/emulator.log"; exit 1; }
+for n in {1..100}; do
+  if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+  sleep 2
+done
+adb shell input keyevent 82
+adb install Derby.apk
+adb shell am start -W -n io.github.gansant75.derby/.MainActivity
+for n in {1..8}; do
+  sleep 3
+  adb shell uiautomator dump /sdcard/guest.xml >/dev/null || continue
+  adb exec-out cat /sdcard/guest.xml > "$RUNNER_TEMP/guest.xml"
+  if grep -q 'Забронировать стол' "$RUNNER_TEMP/guest.xml" && grep -q 'Мои брони' "$RUNNER_TEMP/guest.xml"; then
+    echo 'PASS Derby guest home rendered on Android 15'
+    exit 0
+  fi
+done
+adb shell dumpsys activity activities | grep mResumedActivity || true
+adb logcat -d -s AndroidRuntime:E | tail -25
+grep -o -E 'text="[^"]{1,100}"' "$RUNNER_TEMP/guest.xml" | head -15 || true
+exit 1

@@ -31,3 +31,6 @@ jobs:
             # This is public unsigned app code only. Signing takes place off the runner.
             base64 -w 256 build/unsigned.apk | sed 's/^/DERBY_UNSIGNED /'
           fi
+      - name: Test installation and guest start on Android 15
+        if: hashFiles('Derby.apk') != ''
+        run: bash android/test-device.sh
