@@ -1,140 +1,4 @@
-(() => {
- const root=document.documentElement;
- const button=document.querySelector('[data-get-app]');
- const manager=button?.dataset.manager!==undefined;
- const appName=manager?'Derby — Управляющий':'Derby';
- const title=manager?'Установить приложение':'Установить Derby';
- const standalone=window.matchMedia('(display-mode: standalone)');
- const full=window.matchMedia('(display-mode: fullscreen)');
- const running=()=>standalone.matches||navigator.standalone===true||full.matches;
- const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
- const internal=/Telegram|Instagram|FBAN|FBAV|GSA\/|VKAndroidApp|VKApp|; wv\)/i.test(navigator.userAgent);
- let installer=null,prompting=false,confirmed=false,accepted=false,webInstall=typeof navigator.install==='function';
- const canPrompt=()=>!running()&&!confirmed&&!accepted&&(!!installer||webInstall);
- const tell=text=>{
-   if(manager)document.getElementById('install-status').textContent=text;
-   else notify(text);
- };
- const sheet=()=>manager?document.getElementById('install-help'):modal;
- const closeHelp=()=>{
-   const dialog=sheet();
-   if(dialog.open&&(document.querySelector('[data-native]')||document.querySelector('[data-copy-install]')))dialog.close();
- };
- const update=()=>{
-   root.classList.toggle('installed',running());
-   root.classList.toggle('offline',!navigator.onLine);
-   if(button){
-     const label=prompting?'Подтвердите':confirmed?'Как открыть':accepted?'Установка начата':canPrompt()?title:'Как установить';
-     button.hidden=running();
-     button.disabled=prompting||accepted;
-     button.textContent=label;
-     button.setAttribute('aria-label',label);
-     button.setAttribute('aria-haspopup',canPrompt()?'false':'dialog');
-   }
-   const native=document.querySelector('[data-native]');
-   if(native)native.hidden=prompting||!canPrompt();
- };
- if(!manager)window.syncDerbyDisplay=update;
- else document.getElementById('install-dismiss').addEventListener('click',()=>sheet().close());
- for(const ev of ['pageshow','offline','online'])addEventListener(ev,update);
- for(const q of [full,standalone])q.addEventListener?.('change',update);
- addEventListener('beforeinstallprompt',event=>{
-   event.preventDefault();
-   if(running())return;
-   confirmed=false;accepted=false;installer=event;
-   root.classList.toggle('app-installed',false);
-   update();
- });
- addEventListener('appinstalled',()=>{
-   installer=null;confirmed=true;accepted=false;
-   root.classList.add('app-installed');
-   closeHelp();update();tell('Откройте «'+appName+'» из списка приложений.');
- });
- // Only use a positive match for this manifest. Absence of an offer does not prove installation.
- async function checkInstalled(){
-   if(running()||typeof navigator.getInstalledRelatedApps!=='function')return;
-   try{
-     const manifest=document.querySelector('link[rel="manifest"]').href;
-     const apps=await navigator.getInstalledRelatedApps();
-     if(!prompting&&!installer&&!confirmed&&apps.some(x=>x.platform==='webapp'&&x.url===manifest)){
-       confirmed=true;accepted=false;closeHelp();update();
-     }
-   }catch{/* This browser does not report installed apps. */}
- }
- function guide(platform){
-   const apple=platform==='apple';
-   const android=/Android/i.test(navigator.userAgent);
-   const instructions=apple?['Откройте ссылку в Safari.','Нажмите «Поделиться» → «На экран Домой» → «Добавить».']:
-    android?['Если вы уже устанавливали приложение, найдите «'+appName+'» в списке приложений телефона.',
-     'Для установки в Chrome нажмите ⋮ справа от счётчика вкладок в верхней строке.',
-     'Если есть пункт «Установить и создать ярлык» или «Добавить на главный экран», выберите его и нажмите «Установить».']:
-    ['Откройте ссылку в Chrome.','Проверьте, есть ли значок установки справа в адресной строке или команда установки в меню браузера.'];
-   const body=confirmed?'<p>Приложение «'+appName+'» уже установлено. Откройте его по значку в списке приложений.</p>':
-     '<button type="button" class="gold" data-native '+(canPrompt()?'':'hidden')+'>'+title+'</button>'+
-     (internal?'<p class="open-browser">Откройте ссылку в '+(apple?'Safari':'Chrome')+' через меню мессенджера.</p>':'')+
-     '<ol class="install-steps">'+instructions.map(t=>'<li>'+t+'</li>').join('')+'</ol>'+
-     (!apple?'<p class="sub">Нет пункта установки? Можно продолжить в браузере. Если установка станет доступна, здесь появится кнопка.</p>':'');
-   const html='<div class="app-id"><img src="./icon-192.png" width="48" height="48" alt=""><strong>'+appName+'</strong></div>'+body+
-     '<button type="button" class="outlined" data-copy-install>Скопировать ссылку</button>';
-   const heading=confirmed?'Как открыть приложение':'Как установить';
-   if(manager){
-     document.getElementById('install-heading').textContent=heading;
-     document.getElementById('install-body').innerHTML=html;
-     sheet().showModal();
-   }else showDialog(heading,html);
- }
- async function install(){
-   if(prompting||running()||accepted)return;
-   if(!canPrompt())return;
-   const intent=installer;
-   prompting=true;installer=null;
-   const modern=!intent&&webInstall;
-   try{
-     // Call the browser before the first await so the tap remains a user gesture.
-     const request=modern?navigator.install():intent.prompt();
-     closeHelp();update();
-     await request;
-     if(modern){
-       confirmed=true;
-       tell('Откройте «'+appName+'» из списка приложений.');
-     }else{
-       const res=await intent.userChoice;
-       if(res.outcome==='accepted'&&!confirmed){
-         accepted=true;
-         tell('Установка начата. Проверьте список приложений.');
-       }else if(res.outcome!=='accepted'&&!confirmed)tell('Установка отменена.');
-     }
-   }catch(e){
-     if(modern)webInstall=false;
-     closeHelp();
-     if(!confirmed)tell(e?.name==='AbortError'?'Установка прервана.':'Браузер не смог открыть окно установки.');
-   }finally{
-     prompting=false;update();
-   }
- }
- document.addEventListener('click',async e=>{
-   const b=e.target.closest('button[data-get-app],button[data-copy-install],button[data-native]');
-   if(!b)return;
-   e.stopImmediatePropagation();e.preventDefault();
-   if(prompting||running())return;
-   if('native' in b.dataset)return install();
-   if('getApp' in b.dataset){
-     if(accepted)return;
-     return canPrompt()?install():guide(ios?'apple':'android');
-   }
-   const canonical=new URL('./',location.href).href;
-   try{await navigator.clipboard.writeText(canonical);b.textContent='Ссылка скопирована'}catch{
-     const box=document.createElement('input');box.value=canonical;box.readOnly=true;box.setAttribute('aria-label','Ссылка для установки');box.className='copy-url';
-     b.replaceWith(box);box.select();
-   }
- },true);
- update();
- addEventListener('pageshow',checkInstalled);
- if('serviceWorker' in navigator){
-   navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(error=>console.warn('Derby: offline support unavailable',error));
- }
-})();
-
+window.syncDerbyDisplay ||= () => {};
 (() => {
  // Presence is reported anonymously only while the app is visible. Installation is counted
  // on standalone launches, not on clicks of the install button (including iOS).
@@ -808,19 +672,60 @@ const derbyProgramme=(()=>{
         end:t.date+(t.mins+(Number.isInteger(row.minutes)&&row.minutes>0&&row.minutes<=600?row.minutes:120))*60000});
       seen.add(id);
     }
-    const movies=filmPlan.parseShows(raw.movies.filter(m=>rooms.includes(m?.room))).map(m=>({...m,published:true}));
+    const movies=filmPlan.parseShows(raw.movies.filter(m=>rooms.includes(m?.room))).map(m=>({...m,id:'tv-'+m.id,published:true}));
     return {games:games.sort((a,b)=>a.date-b.date||a.time-b.time),movies};
+  }
+  // Only the guest projection is public. The TV screen itself rolls over
+  // nightly and includes suggestions that are not scheduled in a room.
+  const source='https://derby-tv.gansant7510.chatgpt.site/api/schedule';
+  async function read(url){
+    const c=new AbortController(),timer=setTimeout(()=>c.abort(),5000);
+    try{
+      const response=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:c.signal});
+      if(!response.ok)throw Error('Schedule unavailable');
+      return await response.json();
+    }finally{clearTimeout(timer)}
+  }
+  let latest=null;
+  function saved(){
+    try{
+      const item=JSON.parse(demoStorage.getItem(cacheKey));
+      if(item&&(!latest||item.stamp>latest.stamp)){
+        parse(item);
+        latest=item;
+      }
+    }catch{}
+    return latest;
+  }
+  function display(raw,state){
+    const data=parse(raw),clock=derbyVisit.now(),now=clock.date+clock.mins*60000;
+    return {games:data.games.filter(g=>g.end>now),movies:data.movies.filter(m=>m.end>now),state};
   }
   async function load(){
     try{
-      const response=await fetch('./schedule.json',{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(9000)});
-      if(!response.ok)throw Error('Schedule unavailable');
-      const raw=await response.json(),data=parse(raw);
-      demoStorage.setItem(cacheKey,JSON.stringify(raw));
-      return {...data,state:'ready'};
+      const raw=await read(source);
+      if(!Number.isSafeInteger(raw?.stamp)||raw.stamp<=0)throw Error('Invalid schedule');
+      const current=saved();
+      if(current?.stamp>raw.stamp)return display(current,'cached');
+      const result=display(raw,'ready');
+      // Keep empty arrays too: a cancelled show must not return from the backup.
+      latest=raw;
+      try{demoStorage.setItem(cacheKey,JSON.stringify(raw))}catch{}
+      return result;
     }catch{
-      try{return {...parse(JSON.parse(demoStorage.getItem(cacheKey))),state:'cached'}}catch{}
-      return {games:[],movies:[],state:'failed'};
+      let current=saved();
+      if(current?.stamp)return display(current,'cached');
+      try{
+        const backup=await read('./schedule.json');
+        current=saved();
+        if(current?.stamp>=(backup?.stamp||0))return display(current,'cached');
+        const result=display(backup,'cached');
+        latest=backup;
+        try{demoStorage.setItem(cacheKey,JSON.stringify(backup))}catch{}
+        return result;
+      }catch{
+        return current?display(current,'cached'):{games:[],movies:[],state:'failed'};
+      }
     }
   }
   function merge(published,tests){
@@ -1057,12 +962,12 @@ const filmPlan=(()=>{
   function parseShows(rows){
     if(!Array.isArray(rows))throw Error('Missing screenings');
     const shows=[];
-    for(const r of rows.slice(0,200)){
+    for(const r of rows.slice(0,300)){
       const title=toText(r?.title,130),start=Date.parse(r?.start),minutes=Number(r?.minutes);
       if(!(r?.enabled===true||r?.enabled===1)||!title||!Number.isFinite(start)||!Number.isSafeInteger(minutes)||minutes<=0||minutes>720)continue;
       const t=now(new Date(start)),room=toText(r.room,50),film=titleIndex.get(normal(title));
       const begins=stamp(t);
-      const id='m'+begins+'-'+shows.length;
+      const id='m'+begins+'-'+hallNumber(room)+'-'+shows.length;
       shows.push({id,title,date:t.date,time:t.mins,start:begins,end:begins+minutes*minute,minutes,room,
         hall:hallNumber(room),filmId:film?.id,info:toText(r.info,220)});
     }
@@ -1169,7 +1074,7 @@ function programmeRows(){
   const cinema=s?'<a class="strip strip-film" href="'+cinemaLink+'" aria-label="Кино, '+timeText(s.time)+', '+esc(s.title)+'">'+
     '<span class="strip-art">'+artwork(s.filmId,false)+'</span><span class="strip-time">'+(s.date===clock.date?'':'<small>'+when(s.date)+'</small>')+localTime(s,clock)+'</span>'+
     '<strong>'+esc(s.title)+'</strong><span class="cine-type">Кино</span></a>':'';
-  return sport+cinema||'<p class="guide">'+emptyProgramme()+'</p>';
+  return (sport+cinema||'<p class="guide">'+emptyProgramme()+'</p>')+(feedState==='cached'?'<small class="programme-copy">Сохранённая афиша</small>':'');
 }
 function rotateProgramme(){
   if(page!=='home'||document.hidden||modal.open||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -1437,6 +1342,7 @@ function movieEvents(){
   document.addEventListener('visibilitychange',()=>{
     if(!document.hidden){updateProgramme();readScreen()}
   });
+  addEventListener('online',()=>readScreen(true));
   setInterval(readScreen,60000);
   readScreen();
 }
@@ -1450,6 +1356,7 @@ function updateProgramme(){
   if(page==='schedule'){
     if(programmeType==='cinema'&&byId('screenings')){
       clock=now();
+      const fallback=byId('programme-status');if(fallback)fallback.hidden=feedState!=='cached';
       byId('screenings').innerHTML=cinemaListings();
     }else render(true);
   }
@@ -2159,7 +2066,7 @@ function schedule(){
   const saved=filter==='saved', idx=saved?0:Number(filter);
   const title='<div class="section-title page-heading"><h1>Афиша</h1><a class="bookmarks" href="#schedule/'+(saved?'0':'saved')+'">'+
     symbol(saved?'date':'bookmark')+(saved?'Все даты':'Сохранённые')+'</a></div>';
-  const status=feedState==='cached'?'<p class="guide">Нет связи. Показана последняя сохранённая афиша.</p>':'';
+  const status='<p class="guide" id="programme-status" '+(feedState==='cached'?'':'hidden')+'>Не удалось обновить афишу. Показана сохранённая версия.</p>';
   if(!saved&&programmeType==='cinema')return title+agendaTabs()+status+cinemaTab();
   const upcoming=games.filter(g=>saved?starred.has(g.id):g.date===clock.date+idx*day);
   const eventDates=new Set([...games,...(programmeType==='all'?shows:[])].map(item=>item.date));

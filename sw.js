@@ -1,34 +1,74 @@
-const prefix='derby-demo-v3:'+self.registration.scope+':';
-const release=prefix+'v4-3-agenda';
-const files=["./","derby.css","derby.js","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png","maskable-512.png","art-1.json"];
-const url=name=>new URL(name,self.registration.scope).href;
-const shell=files.map(url),home=url('./');
-self.addEventListener('install',event=>{
- event.waitUntil((async()=>{
-   const cache=await caches.open(release);
-   await cache.addAll(shell.map(uri=>new Request(uri,{cache:'reload',credentials:'omit'})));
-   await self.skipWaiting();
- })());
-});
-self.addEventListener('activate',event=>{
- event.waitUntil((async()=>{
-   for(const name of await caches.keys())if(name.startsWith(prefix)&&name!==release)await caches.delete(name);
-   await self.clients.claim();
- })());
-});
+const scope=self.registration.scope;
+const prefix='derby-demo-v3:'+scope+':';
+const release=prefix+'v5-install';
+const url=file=>new URL(file,scope).href;
+const shell=['','install.html','derby.css','derby.js','manifest.webmanifest','pwa.js','pwa.css'];
+const images=['icon-180.png','icon-192.png','icon-512.png','maskable-512.png','art-1.json'];
+
+// Only cache complete, same-origin files. A temporary HTML error page must
+// never replace a working script, icon or manifest for the next offline run.
+function usable(file,response){
+ if(response.status!==200||response.type!=='basic'||response.redirected)return false;
+ const mime=(response.headers.get('content-type')||'').split(';')[0].trim();
+ if(file===''||file.endsWith('.html'))return mime==='text/html';
+ if(file.endsWith('.js'))return /^(application|text)\/(x-)?javascript$/i.test(mime);
+ if(file.endsWith('.css'))return mime==='text/css';
+ if(file.endsWith('.png'))return mime==='image/png';
+ if(file.endsWith('.webmanifest'))return mime!=='text/html';
+ return mime.includes('json');
+}
+async function preload(cache,file,optional){
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),optional?2500:15000);
+ try{
+   const src=file==='derby.js'?file+'?v=install5':file;
+   const response=await fetch(url(src),{cache:'reload',credentials:'omit',redirect:'error',signal:controller.signal});
+   if(!usable(file,response))throw Error('Missing guest resource: '+file);
+   await cache.put(url(file),response);
+ }finally{clearTimeout(timeout)}
+}
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+ const cache=await caches.open(release);
+ // The previous worker stays active if a required file cannot be refreshed.
+ await Promise.all([
+   Promise.all(shell.map(file=>preload(cache,file,false))),
+   Promise.allSettled(images.map(file=>preload(cache,file,true)))
+ ]);
+ await self.skipWaiting();
+})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ await self.clients.claim();
+ for(const key of await caches.keys())if(key.startsWith(prefix)&&key!==release)await caches.delete(key);
+})()));
+
+async function serve(request,file,immutable){
+ const key=url(file);
+ const cache=await caches.open(release).catch(()=>null);
+ const cached=cache?await cache.match(key).catch(()=>null):null;
+ if(immutable&&cached)return cached;
+ // Use the real request including version parameters. Only the local cache
+ // key is canonical, so different short-link IDs share the offline shell.
+ const controller=new AbortController();
+ const timeout=cached?setTimeout(()=>controller.abort(),3500):null;
+ try{
+   const response=await fetch(request,{cache:immutable?'default':'no-cache',signal:controller.signal});
+   if(!usable(file,response))return cached||response;
+   if(cache)try{await cache.put(key,response.clone())}catch{
+     if(cached&&controller.signal.aborted)return cached;
+   }
+   return response;
+ }catch(error){
+   if(cached)return cached;
+   throw error;
+ }finally{clearTimeout(timeout)}
+}
 self.addEventListener('fetch',event=>{
  const req=event.request,u=new URL(req.url);
- if(req.method!=='GET'||u.origin!==self.location.origin||!u.href.startsWith(self.registration.scope))return;
- const full=String(u.origin)+u.pathname;
- const isHome=req.mode==='navigate'&&(full===home||full===url('index.html'));
- if(!isHome&&!shell.includes(full)&&!/^art-[a-z0-9-]+\.json$/.test(full.slice(self.registration.scope.length)))return;
- event.respondWith((async()=>{
-   const cache=await caches.open(release),key=isHome?home:full,hit=await cache.match(key);
-   if(hit)return hit;
-   const ans=await fetch(req);
-   if(ans.ok&&ans.type==='basic'&&!ans.redirected&&!isHome&&ans.headers.get('content-type')?.includes('json')){
-     try{await cache.put(key,ans.clone())}catch{}
-   }
-   return ans;
- })());
+ if(req.method!=='GET'||u.origin!==self.location.origin||!u.href.startsWith(scope)||req.headers?.has('range'))return;
+ let file=u.pathname.slice(new URL(scope).pathname.length);
+ if(file==='index.html')file='';
+ if((file===''||file==='install.html')&&req.mode!=='navigate')return;
+ const immutable=images.includes(file)||/^art-[a-z0-9-]+\.json$/.test(file);
+ if(!immutable&&!shell.includes(file))return;
+ event.respondWith(serve(req,file,immutable));
 });

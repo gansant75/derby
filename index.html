@@ -11,19 +11,21 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Установите Derby на телефон. Меню, афиша и пробная бронь без записи в бар.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://*.googleusercontent.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://derby-tv.gansant7510.chatgpt.site https://script.google.com https://script.googleusercontent.com https://*.googleusercontent.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
 <title>Derby · Спортбар</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="stylesheet" href="./derby.css">
-<script defer src="./derby.js"></script>
+<link rel="stylesheet" href="./pwa.css">
+<script defer src="./pwa.js"></script>
+<script defer src="./derby.js?v=install5"></script>
 </head><body><main id="app" class="home-shell">
     <header class="mast">
       <a href="#home" class="brand" aria-label="Derby, главная"><canvas class="crown" data-icon="crown" aria-hidden="true"></canvas><span>DERBY</span></a>
       <a class="preorder-link" href="#preorder" data-page="preorder"><canvas data-icon="cloche" aria-hidden="true"></canvas>Предзаказ</a>
       <button id="about" type="button" aria-label="О демоверсии" aria-haspopup="dialog"><span>Демо</span><canvas data-icon="info" aria-hidden="true"></canvas></button>
-    </header><div class="test-ribbon install-bar"><span>Без записи и оплаты</span><button type="button" class="install-app" data-get-app aria-label="Как установить" aria-haspopup="dialog">Как установить</button></div><div id="content" tabindex="-1"></div>
+    </header><div class="test-ribbon install-bar"><span>Без записи и оплаты</span><a class="install-app" data-get-app href="./install.html">На телефон</a></div><div id="content" tabindex="-1"></div>
     <nav id="nav" aria-label="Разделы">
       <a href="#home" data-page="home"><canvas data-icon="home"></canvas>Главная</a>
       <a href="#schedule" data-page="schedule"><canvas data-icon="screen"></canvas>Афиша</a>

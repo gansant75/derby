@@ -1,15 +1,6 @@
 {
+  "stamp": 1798216243550,
   "games": [
-    {
-      "id": "hockey:430813",
-      "sport": "hockey",
-      "home": "Металлург Мг",
-      "away": "Авангард",
-      "league": "КХЛ",
-      "start": "2026-12-25T14:00:00.000Z",
-      "room": "Зал 1",
-      "minutes": 155
-    },
     {
       "id": "hockey:430814",
       "sport": "hockey",
