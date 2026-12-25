@@ -26,7 +26,9 @@ const localFetch = window.fetch.bind(window);
 window.fetch = async (input, config) => {
     const url = new URL(input.url || input, location.href);
     if(url.origin === location.origin) return localFetch(input, config);
-    if(url.pathname === '/api/schedule') return Response.json({games:[], movies:[], stamp:now});
+    if(url.pathname === '/api/schedule') return Response.json({games:[], movies:[
+        {enabled:true, room:'Зал 2', title:'Вечерний показ', start:'2026-12-26T19:00:00+03:00', minutes:120}
+    ], stamp:now});
     if(url.hostname === 'script.google.com') {
         const {data} = JSON.parse(config.body);
         const ok = extra => Response.json({channel:'demo', ...extra});
@@ -247,6 +249,53 @@ def table_only(ui):
               tables=[1], guests=2, filmId=None, cart={}, total=0)
 
 
+def scheduled(ui):
+    ui.click('[data-party-size="3"]')
+    ui.click('[data-second="5"]')
+    ui.check_summary('Вечерний показ','19:00',selector='#second-offer')
+    ui.click('[data-visit-films]')
+    ui.page('#films/visit')
+    ui.check_summary('26 декабря','19:00','№25')
+    ui.click('[data-film="430"]')
+    assert ui.js('return document.querySelector("[data-build-plan]").disabled')
+    assert not ui.js("return document.querySelector('[data-mtime=\"1140\"]')")
+    ui.click('[data-mtime="1260"]')
+    ui.click('#dialog [data-close]')
+    ui.check_summary('26 декабря','19:00','№25')
+    ui.click('[data-film="430"]')
+    ui.click('[data-mtime="1260"]')
+    ui.check_summary('Перенести','21:00',selector='[data-build-plan]')
+    ui.click('[data-build-plan]')
+    ui.page('#filmplan')
+    wait(lambda: ui.chosen() == [5], 'Table lost after explicit time change')
+    ui.click('[href="#filmfood"]')
+    ui.check_summary('26 декабря','21:00','№25')
+    ui.add_dishes()
+    ui.click('#basket-price')
+    ui.submit('[data-review]', date=FRIDAY+86400000, start=1260, room=2,
+              tables=[5], guests=3, duration=90, filmId=430, cart={'104':4}, total=5980)
+    print('PASS assigned show: old time stays on cancel, new time requires an explicit tap')
+
+
+def table_movie(ui):
+    ui.click('[data-party-size="4"]')
+    ui.click('[data-second="4"]')
+    ui.click('[data-visit-food]')
+    ui.page('#food')
+    ui.add_dishes()
+    ui.click('[href="#preorder"]')
+    ui.page('#preorder')
+    ui.click('[data-visit-films]')
+    ui.click('[data-film="326"]')
+    ui.check_summary('21:22', '20:30', selector='#modal-body')
+    ui.click('[data-build-plan]')
+    ui.page('#filmplan')
+    wait(lambda: ui.chosen()==[4], 'Table lost when adding a film')
+    ui.submit('[data-review]', date=FRIDAY, start=1140, room=2,
+              tables=[4], guests=4, duration=142, filmId=326, cart={'104':4}, total=5980)
+    print('PASS table, food, long film: end time disclosed, same original start and existing cart')
+
+
 if __name__ == '__main__':
     root = Path(__file__).resolve().parents[1]
     server = ThreadingHTTPServer(('127.0.0.1', 0), lambda *args: LocalApp(*args, directory=root))
@@ -262,7 +311,8 @@ if __name__ == '__main__':
     try:
         wait(ready, 'ChromeDriver did not start')
         reserve = '#reserve?room=2&date=2026-12-25&time=1140'
-        for route, scenario in [(reserve, from_table), ('#films', from_film), (reserve, table_only)]:
+        for route, scenario in [(reserve.replace('12-25','12-26'), scheduled),
+                                (reserve, table_movie), (reserve, from_table), ('#films', from_film), (reserve, table_only)]:
             ui = Guest()
             try:
                 call(ui.path + '/url', {'url': f'http://127.0.0.1:{server.server_port}/derby/{route}'})
