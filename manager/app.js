@@ -3,7 +3,10 @@ const endpoint='https://script.google.com/macros/s/AKfycbyGOOjzFA2TU9Vnfwp7RhCiM
 const $=id=>document.getElementById(id);
 const owner=crypto.randomUUID();
 let auth=null,data=null,request=null,generation=0,pollTimer;
-let channel;
+let channel,cancelling=null,noticeTimer;
+const ref=r=>r.id.slice(0,6).toUpperCase();
+const tables=v=>v.tables.map(n=>v.room===2?20+n:n).join(', ');
+const when=v=>date(v.date)+' · '+time(v.start)+' — '+time(v.start+v.duration)+(v.start+v.duration>=1440?' (+1)':'');
 try{channel=new BroadcastChannel('derby.manager.signout.v1')}catch{}
 const fmt=(n)=>new Intl.NumberFormat('ru-RU').format(n)+' ₽';
 const time=n=>String(Math.floor(n/60)%24).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
@@ -20,14 +23,27 @@ function render(){
  $('older').hidden=rows.length<=limit;
  $('rows').replaceChildren(...rows.slice(0,limit).map(r=>{
   const state=bookingState(r),v=r.visit,node=elem('article','','order'+(state==='closed'?' closed':''));
-  node.append(elem('span',state==='confirmed'?'Подтверждён':state==='completed'?'Визит завершён':'Отменён','badge'),
-   elem('h3','№ '+r.id.slice(0,6).toUpperCase()+' · Зал '+v.room+' · Стол '+v.tables.map(n=>v.room===2?20+n:n).join(', ')),
-   elem('p',date(v.date)+' · '+time(v.start)+' — '+time(v.start+v.duration)+(v.start+v.duration>=1440?' (+1)':'')+' · '+v.guests+' чел.'));
+  node.append(elem('span',state==='confirmed'?'Подтверждён':state==='completed'?'Визит завершён':r.cancelledBy==='manager'?'Отменён управляющим':'Отменён','badge'),
+   elem('h3','№ '+ref(r)+' · Зал '+v.room+(v.tables.length>1?' · Столы ':' · Стол ')+tables(v)),
+   elem('p',when(v)+' · '+v.guests+' чел.'));
   if(v.title)node.append(elem('p',v.title));
   if(v.dishes.length){const ul=elem('ul','');for(const d of v.dishes)ul.append(elem('li',d.name+' × '+d.qty+' · '+fmt(d.price*d.qty)));node.append(ul,elem('strong','Итого: '+fmt(v.total)))}else node.append(elem('p','Без блюд'));
+  if(state==='confirmed'&&Number.isSafeInteger(r.created)){
+   const button=elem('button',cancelling===r?'Отменяем…':'Отменить бронь','cancel-order');
+   button.type='button';button.disabled=!!cancelling;
+   button.setAttribute('aria-label','Отменить бронь № '+ref(r)+', зал '+v.room+', '+tables(v));
+   button.onclick=()=>cancelOrder(r);
+   node.append(button);
+  }
   return node;
  }));
  if(!rows.length)$('rows').append(elem('p','Нет заявок.','note'));
+}
+function notice(message=''){
+ clearTimeout(noticeTimer);
+ const node=$('cancel-note');
+ node.hidden=!message;node.textContent=message;
+ if(message&&!cancelling)noticeTimer=setTimeout(()=>notice(),9000);
 }
 function warn(text=''){
  $('save-warning').textContent=text;
@@ -45,7 +61,7 @@ function loginForm(message=''){
  $('status').textContent=message;
 }
 function clearView(){
- data=null;limit=pageSize;
+ data=null;limit=pageSize;cancelling=null;notice();
  $('older').hidden=true;
  $('rows').replaceChildren();
  for(const key of ['orders','active','installs','online'])$(key).textContent='—';
@@ -88,16 +104,63 @@ function validSession(s){
  return !!s&&typeof s.token==='string'&&/^[A-Za-z0-9_-]{43}$/.test(s.token)
    &&Number.isSafeInteger(s.expiresAt)&&s.expiresAt>Date.now();
 }
-async function post(managerToken,controller,logout=false){
+async function post(managerToken,controller,logout=false,booking=null){
  const timeout=setTimeout(()=>controller.abort(),20000);
  try{
   const res=await fetch(endpoint,{method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',
     signal:controller.signal,keepalive:logout,headers:{'Content-Type':'text/plain;charset=UTF-8'},
-    body:JSON.stringify({app:'DERBY_DEMO_V3',data:{action:'manager',owner,managerToken}})});
+    body:JSON.stringify({app:'DERBY_DEMO_V3',data:booking?
+      {action:'managerCancel',owner,managerToken,id:booking.id,operation:String(booking.created),confirm:'CANCEL_DEMO_ORDER'}:
+      {action:'manager',owner,managerToken}})});
   if(res.status===401||res.status===403)return {status:403,error:'Нет доступа.'};
   if(!res.ok)throw Error('network');
   return await res.json();
  }finally{clearTimeout(timeout)}
+}
+async function cancelOrder(row){
+ if(cancelling||!auth||!data?.rows.includes(row)||bookingState(row)!=='confirmed')return;
+ const v=row.visit,session=auth.session;
+ if(session&&!validSession(session)){
+   reset('Срок входа истёк. Введите код снова.');await forget();return;
+ }
+ const subject='Бронь № '+ref(row);
+ const message=['Отменить бронь № '+ref(row)+'?',when(v)+' МСК',
+   'Зал №'+v.room+(v.tables.length>1?' · Столы №':' · Стол №')+tables(v)+' · '+v.guests+' чел.',
+   v.title?'Фильм «'+v.title+'»':'',v.dishes.length?'Предзаказ на '+fmt(v.total)+' тоже будет отменён.':'',
+   'Запись останется в истории.'].filter(Boolean).join('\n');
+ if(!window.confirm(message))return;
+ // A poll started before the decision must never restore the old active order.
+ request?.abort();
+ const id=generation,controller=new AbortController();
+ const current=()=>id===generation&&request===controller;
+ request=controller;cancelling=row;
+ notice('Отменяем бронь № '+ref(row)+'…');render();
+ let result='Сервер не подтвердил отмену брони № '+ref(row)+'. Проверьте статус в списке.';
+ try{
+   const reply=await post(session?{session:session.token}:auth.code,controller,false,row);
+   if(!current())return;
+   if(reply.status===403||reply.status===401){
+    reset('Войдите снова, чтобы отменить бронь.');
+    if(session)await forget();
+    return;
+   }
+   if(reply.error){
+    if(reply.status===404||reply.status===409)result=reply.error;
+    return;
+   }
+   const record=reply.record;
+   if(reply.channel!=='demo'||record?.state!=='closed'||record.id!==row.id||record.created!==row.created||
+     (!reply.alreadyClosed&&record.cancelledBy!=='manager'))return;
+   data.rows=data.rows.map(r=>r===row?record:r);
+   result=subject+(reply.alreadyClosed?' уже отменена.':' отменена.');
+ }catch{
+   // A lost reply can follow a successful write. Only read the latest report.
+ }finally{
+   if(current()){
+    request=null;cancelling=null;
+    render();notice(result);refresh();
+   }
+ }
 }
 async function forget(){
  const id=generation;
