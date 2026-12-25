@@ -781,3 +781,22 @@ body{background:#111414}
  .visit-strip b,.visit-strip small{font-size:.81rem}
  .visit-actions .outlined{font-size:.92rem}
 }
+
+/* Changes to an existing reservation, separate from the new order draft. */
+.edit-limit,#edit-status{font-size:.92rem;line-height:1.45;color:#dbc798;margin-top:10px}
+#edit-status:empty,#swap-food:empty{display:none}
+#edit-status{margin:0 0 8px}
+#edit-fields{border:0;min-width:0;margin:0;padding:0}
+#edit-fields .find{position:sticky;top:0;z-index:1;margin:0 0 10px;background:#232c28;border-color:#48564f}
+#edit-fields .food-line>span{min-width:0}
+#edit-fields .food-line img{flex:none}
+#edit-fields .food-line small{margin-top:3px}
+#selected-food-list{margin-bottom:14px}
+#selected-food-list .swap-link{display:block;color:#a8e1c7;font-size:.88rem;font-weight:700;min-height:36px}
+#swap-food{padding:10px 12px 0;margin-bottom:12px;border-radius:12px;background:#313d35}
+.edit-save{position:sticky;z-index:2;bottom:0;background:#1c201f;padding:10px 0 max(10px,var(--bottom));box-shadow:0 -10px 15px #1c201fa1}
+#replace-film-list .screening>span{min-width:0}
+#replace-film-list .screening:disabled{opacity:.7}
+@media (max-width:359px){
+ #selected-food-list .food-line img{display:none}
+}
