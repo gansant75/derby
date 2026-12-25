@@ -27,3 +27,9 @@ button:disabled{opacity:.62;cursor:wait}
 #logout{font-size:14px}
 #remember-hint{margin:-8px 0 0 33px}
 .remember:not(:has(input:checked))+#remember-hint{display:none}
+#exit-screen{margin:48px auto;text-align:center;max-width:420px}
+#exit-screen p{color:#b4b8af;margin:8px 0 24px}
+#exit-screen h2{margin:0}
+#resume{width:100%}
+main:has(#exit-screen:not([hidden])) :is(.install-bar,#install-status,#status){display:none}
+#forget{display:block;background:transparent;color:#dbc3aa;font-weight:500;font-size:14px;min-height:44px;margin:32px auto 0}

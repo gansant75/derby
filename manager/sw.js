@@ -1,8 +1,8 @@
 // Only static UI may be served offline. Never handle credentials, orders or POST requests.
 const prefix='derby-manager:'+self.registration.scope+':';
-const release=prefix+'2';
+const release=prefix+'3';
 const url=name=>new URL(name,self.registration.scope).href;
-const shell=['./','style.css','app.js','store.js','install.js','manifest.webmanifest','icon-192.png','icon-512.png'].map(url);
+const shell=['./','style.css?v=exit-2','app.js?v=exit-2','store.js','install.js','manifest.webmanifest','icon-192.png','icon-512.png'].map(url);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(release);
  await cache.addAll(shell.map(uri=>new Request(uri,{cache:'reload',credentials:'omit'})));
@@ -17,11 +17,12 @@ self.addEventListener('fetch',event=>{
  if(req.method!=='GET'||u.origin!==self.location.origin)return;
  let path=u.origin+u.pathname;
  if(path===url('index.html'))path=url('./');
- if(!shell.includes(path))return;
+ const asset=shell.find(uri=>uri.split('?')[0]===path);
+ if(!asset)return;
  event.respondWith((async()=>{
    try{return await fetch(req)}
    catch(error){
-     const fallback=await (await caches.open(release)).match(path);
+     const fallback=await (await caches.open(release)).match(asset);
      if(!fallback)throw error;
      return fallback;
    }

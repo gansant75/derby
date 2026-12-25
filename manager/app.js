@@ -2,7 +2,7 @@
 const endpoint='https://script.google.com/macros/s/AKfycbyGOOjzFA2TU9Vnfwp7RhCiMseB30Gv0I6RPNU40ivDX0SRxW4E9EbVELQvWR222cmu/exec';
 const $=id=>document.getElementById(id);
 const owner=crypto.randomUUID();
-let auth=null,data=null,request=null,generation=0;
+let auth=null,data=null,request=null,generation=0,pollTimer;
 let channel;
 try{channel=new BroadcastChannel('derby.manager.signout.v1')}catch{}
 const fmt=(n)=>new Intl.NumberFormat('ru-RU').format(n)+' ₽';
@@ -32,6 +32,7 @@ function loginForm(message=''){
  $('login').hidden=false;
  $('dashboard').hidden=true;
  $('logout').hidden=true;
+ $('forget').hidden=true;
  $('retry').hidden=true;
  $('submit').disabled=false;
  $('token').disabled=false;
@@ -44,13 +45,38 @@ function clearView(){
  for(const key of ['orders','active','installs','online'])$(key).textContent='—';
  $('dashboard').hidden=true;
 }
-function reset(message=''){
+function clearPanel(){
  generation++;
  request?.abort();request=null;
  auth=null;clearView();
  $('token').value='';
  $('remember').checked=false;
- warn();loginForm(message);
+ $('logout').hidden=true;
+ $('forget').hidden=true;
+ $('retry').hidden=true;
+ $('status').textContent='';
+ warn();
+}
+function reset(message=''){
+ clearPanel();
+ loginForm(message);
+}
+function openPanel(){
+ $('exit-screen').hidden=true;
+ $('status').textContent='Проверяем вход…';
+ clearInterval(pollTimer);
+ pollTimer=setInterval(()=>{if(!document.hidden)refresh()},15000);
+ restore();
+}
+function exitPanel(){
+ // Closing this view must not revoke the saved session on this or other tabs.
+ clearInterval(pollTimer);
+ clearPanel();
+ $('login').hidden=true;
+ // Some browsers leave the tab open. Never leave bookings visible behind it.
+ $('exit-screen').hidden=false;
+ $('resume').focus();
+ try{window.close()}catch{}
 }
 function validSession(s){
  return !!s&&typeof s.token==='string'&&/^[A-Za-z0-9_-]{43}$/.test(s.token)
@@ -72,10 +98,10 @@ async function forget(){
  try{await managerStore.clear()}
  catch{if(id===generation)warn('Не удалось очистить сохранённый вход на этом устройстве.')}
 }
-async function logout(){
+async function forgetLogin(){
  const session=auth?.session;
+ if(!session||!window.confirm('Забыть вход на этом устройстве? При следующем входе потребуется код.'))return;
  reset();
- if(!session)return;
  const id=generation;
  channel?.postMessage('logout');
  const remove=forget();
@@ -83,12 +109,12 @@ async function logout(){
   const result=await post({session:session.token,logout:true},new AbortController(),true);
   if(!result.loggedOut&&result.status!==403)throw Error('logout');
  }catch{
-  if(id===generation)$('status').textContent='Сервер не подтвердил выход. Проверьте подключение к интернету.';
+  if(id===generation)$('status').textContent='Сервер не подтвердил завершение сеанса. Проверьте подключение к интернету.';
  }
  await remove;
 }
 if(channel)channel.onmessage=e=>{
- if(e.data==='logout'&&auth?.session)reset('Выполнен выход на этом устройстве.');
+ if(e.data==='logout'&&auth?.session)reset('Сохранённый вход на этом устройстве удалён.');
 };
 async function refresh(){
  if(request||!auth)return;
@@ -134,6 +160,7 @@ async function refresh(){
   // Keep the report in memory only, without any authentication material.
   data={rows:reply.rows,online:reply.online,installations:reply.installations,asOf:reply.asOf};
   $('login').hidden=true;$('dashboard').hidden=false;$('logout').hidden=false;
+  $('forget').hidden=!auth.session;
   $('token').value='';$('remember').checked=false;
   render();
   $('status').textContent='Обновлено: '+new Date(data.asOf).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК';
@@ -145,6 +172,7 @@ async function refresh(){
   }else{
    $('status').textContent=data?'Не удалось обновить данные. Повторим автоматически.':'Не удалось проверить вход. Повторим при подключении к интернету.';
    $('retry').hidden=!!data;
+   $('forget').hidden=!attempt.session;
   }
  }finally{if(current())request=null}
 }
@@ -171,7 +199,9 @@ $('login').addEventListener('submit',e=>{
  warn();auth={code,remember:$('remember').checked,signingIn:true};
  refresh();
 });
-$('logout').onclick=logout;
+$('logout').onclick=exitPanel;
+$('resume').onclick=openPanel;
+$('forget').onclick=forgetLogin;
 $('refresh').onclick=refresh;
 $('retry').onclick=refresh;
 $('filter').onchange=render;
@@ -186,5 +216,4 @@ addEventListener('pageshow',e=>{
   else refresh();
  }
 });
-setInterval(()=>{if(!document.hidden)refresh()},15000);
-restore();
+openPanel();
