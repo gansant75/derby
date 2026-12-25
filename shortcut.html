@@ -12,8 +12,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
-<link rel="stylesheet" href="./pwa.css?v=6">
-<script defer src="./shortcut.js"></script>
+<link rel="stylesheet" href="./pwa.css?v=7">
+<script defer src="./shortcut.js?v=7"></script>
 </head>
 <body class="setup">
 <main id="shortcut-page">
@@ -27,12 +27,11 @@
       <button type="button" data-device="ios">iPhone</button>
       <button type="button" data-device="computer">Компьютер</button>
     </div>
-    <section id="embedded" hidden>
-      <p id="external-hint"></p>
-      <a class="shortcut-primary" id="external-chrome" hidden>Открыть в Chrome</a>
-      <button type="button" id="copy-setup">Скопировать ссылку</button>
-    </section>
     <section id="android" hidden>
+      <a id="apk-download" class="shortcut-primary" href="./Derby.apk" download="Derby.apk">Скачать Derby для Android</a>
+      <p>Откройте Derby.apk в загрузках и нажмите «Установить». В приложении будет отдельный профиль. Брони из браузера останутся в браузере.</p>
+      <details>
+      <summary>Создать ярлык без установки</summary>
       <h2>Сохраните эту страницу</h2>
       <ol>
         <li>В Chrome нажмите <b>⋮</b> справа от адресной строки.</li>
@@ -49,6 +48,12 @@
         </ol>
         <p>Если виджета нет, закладка останется в Chrome в разделе «Закладки».</p>
       </details>
+      </details>
+    </section>
+    <section id="embedded" hidden>
+      <p id="external-hint"></p>
+      <a class="shortcut-primary" id="external-chrome" hidden>Открыть в Chrome</a>
+      <button type="button" id="copy-setup">Скопировать ссылку</button>
     </section>
     <section id="ios" hidden>
       <h2>В Safari</h2>

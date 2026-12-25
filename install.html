@@ -13,8 +13,8 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="icon" href="./icon-192.png">
-<link rel="stylesheet" href="./pwa.css?v=6">
-<script defer src="./pwa.js"></script>
+<link rel="stylesheet" href="./pwa.css?v=7">
+<script defer src="./pwa.js?v=7"></script>
 </head>
 <body class="setup">
 <main id="install-page">
@@ -22,6 +22,7 @@
   <div id="install-controls">
     <h2 id="install-title">Установка</h2>
     <p id="install-info" role="status" aria-live="polite">Проверяем, может ли браузер установить Derby…</p>
+    <a id="apk-download" href="./Derby.apk" download="Derby.apk" hidden>Скачать Derby для Android</a>
     <div id="browser-install" hidden></div>
     <button id="native-install" type="button" hidden>Установить Derby</button>
     <a id="open-chrome" hidden>Открыть в Chrome</a>

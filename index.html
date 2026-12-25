@@ -17,15 +17,26 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="stylesheet" href="./derby.css">
-<link rel="stylesheet" href="./pwa.css?v=6">
-<script defer src="./pwa.js"></script>
-<script defer src="./derby.js?v=6"></script>
+<link rel="stylesheet" href="./pwa.css?v=7">
+<script defer src="./pwa.js?v=7"></script>
+<script defer src="./derby.js?v=7"></script>
 </head><body><main id="app" class="home-shell">
     <header class="mast">
       <a href="#home" class="brand" aria-label="Derby, главная"><canvas class="crown" data-icon="crown" aria-hidden="true"></canvas><span>DERBY</span></a>
       <a class="preorder-link" href="#preorder" data-page="preorder"><canvas data-icon="cloche" aria-hidden="true"></canvas>Предзаказ</a>
       <button id="about" type="button" aria-label="О демоверсии" aria-haspopup="dialog"><span>Демо</span><canvas data-icon="info" aria-hidden="true"></canvas></button>
-    </header><div class="test-ribbon install-bar"><span>Без записи и оплаты</span><a class="install-app" data-get-app href="./install.html">На телефон</a><a class="make-shortcut" href="./shortcut.html#add">Сделать ярлык</a></div><div id="content" tabindex="-1"></div>
+    </header>
+    <div class="test-ribbon install-bar">
+      <span>Без записи и оплаты</span>
+      <a class="install-app" data-get-app href="./install.html">На телефон</a>
+      <a class="make-shortcut" href="./shortcut.html#add">Сделать ярлык</a>
+      <a id="apk-download" class="install-app" href="./Derby.apk" download="Derby.apk" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Скачать Derby APK</a>
+    </div>
+    <div id="apk-next" hidden>
+      <div><span id="apk-status" role="status"></span> <a href="./install.html">Файл не скачался?</a></div>
+      <button id="apk-dismiss" type="button" aria-label="Закрыть подсказку">×</button>
+    </div>
+    <div id="content" tabindex="-1"></div>
     <nav id="nav" aria-label="Разделы">
       <a href="#home" data-page="home"><canvas data-icon="home"></canvas>Главная</a>
       <a href="#schedule" data-page="schedule"><canvas data-icon="screen"></canvas>Афиша</a>

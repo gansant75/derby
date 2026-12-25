@@ -5,7 +5,7 @@
  const $=id=>document.getElementById(id);
  const clean=new URL('./shortcut.html',location.href);
  const home=new URL('./',clean);
- if((location.hash!=='#add'&&new URL(location.href).searchParams.get('add')!=='1')||navigator.standalone===true||matchMedia('(display-mode: standalone)').matches){
+ if((location.hash!=='#add'&&new URL(location.href).searchParams.get('add')!=='1')||navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||/\bDerbyGuestAndroid\/\d+\b/i.test(navigator.userAgent)){
    location.replace(home.href);
    return;
  }
@@ -23,7 +23,7 @@
    }
    $('embedded').hidden=!inside||device==='computer';
    $('external-chrome').hidden=device!=='android';
-   $('external-hint').textContent=device==='ios'?'Скопируйте ссылку и откройте её в Safari.':'Сначала откройте страницу в Chrome. Если кнопка не сработает, скопируйте ссылку и вставьте её в адресную строку Chrome.';
+   $('external-hint').textContent=device==='ios'?'Скопируйте ссылку и откройте её в Safari.':'Если загрузка не началась, откройте эту страницу в Chrome.';
  }
  for(const button of buttons)button.addEventListener('click',()=>select(button.dataset.device));
  const setup=clean.href+'#add';

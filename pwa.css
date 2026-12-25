@@ -1,4 +1,10 @@
 .install-bar a.install-app {text-decoration:none;padding-inline:4px;text-align:right;line-height:1.15}
+.install-bar [hidden],#apk-next[hidden],.installed #apk-next{display:none!important}
+.install-bar #apk-download{padding-inline:10px;margin:4px 0 4px auto;background:#f2d89e;color:#191c17;border-radius:12px;min-height:44px}
+.install-bar #apk-download svg{flex-shrink:0}
+#apk-next{display:flex;flex:none;gap:8px;align-items:center;background:#1a2420;padding:4px max(var(--pad),var(--gutter));color:#dbe5e1;font:500 .875rem/1.35 Manrope,Arial,sans-serif}
+#apk-next a{color:#f7db9e;text-decoration:underline;text-underline-offset:2px}
+#apk-dismiss{flex:none;min-height:44px;min-width:44px;margin-left:auto;font-size:24px;color:inherit}
 .setup {color-scheme:dark;margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 42% 0%,#153a30 0%,#111817 52%,#0e1111 100%);color:#f4f4ed;font:17px/1.48 system-ui,-apple-system,sans-serif}
 .setup * {box-sizing:border-box}
 .setup [hidden]{display:none!important}
@@ -11,7 +17,7 @@
 #install-info{margin:0 0 20px;color:#d3deda;white-space:pre-line}
 #install-page a,#install-page button{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;border:1px solid #756348;border-radius:15px;color:#f8dfac;min-height:54px;font:inherit;font-weight:650;cursor:pointer;background:transparent;text-decoration:none;padding:10px 12px;margin:12px auto;touch-action:manipulation}
 #install-page :focus-visible{outline:3px solid #fff;outline-offset:3px}
-#install-page #native-install,#install-page #open-chrome{border-color:transparent;background:linear-gradient(110deg,#f9e3b4,#eec47f);color:#211d14}
+#install-page #native-install,#install-page #apk-download,#shortcut-page #apk-download{border-color:transparent;background:linear-gradient(110deg,#f9e3b4,#eec47f);color:#211d14}
 #install-page #open-guest{color:#c3dfd5;font-size:16px;border:0;text-decoration:underline;text-underline-offset:5px}
 #browser-install{text-align:center;margin:14px auto}
 #install-page input{width:100%;padding:12px;font-size:16px}
@@ -53,7 +59,7 @@
 #shortcut-page a{text-decoration:none;touch-action:manipulation}
 .shortcut-primary,#copy-setup,#shortcut-page input{width:100%;display:flex;align-items:center;justify-content:center;padding:13px;border:1px solid #786341;margin:18px auto 0;color:#f5d399;font-size:16px;font-weight:650;border-radius:14px}
 #embedded{margin-top:20px}
-#external-chrome{background:#f1d497;color:#1b201c}
+#external-chrome{border-color:#f1d497;color:#f1d497}
 #drag-derby{display:flex;flex-direction:column;align-items:center;gap:6px;margin:24px auto;color:#f8dfaa;cursor:grab;width:max-content;font-weight:650}
 #drag-derby img{pointer-events:none}
 #shortcut-page :focus-visible{outline:2px solid #fff;outline-offset:3px}

@@ -1,10 +1,10 @@
 window.syncDerbyDisplay ||= () => {};
 (() => {
- // Presence is reported anonymously only while the app is visible. Installation is counted
- // on standalone launches, not on clicks of the install button (including iOS).
+ // Count launches of the dedicated guest app and standalone PWA, never APK downloads.
  function presence(){
    if(document.hidden||!navigator.onLine)return;
-   const installed=!!navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+   const installed=!!navigator.standalone||matchMedia('(display-mode: standalone)').matches||
+     /\bDerbyGuestAndroid\/\d+\b/i.test(navigator.userAgent);
    ask('heartbeat',{installed}).catch(()=>{});
  }
  addEventListener('load',presence,{once:true});
